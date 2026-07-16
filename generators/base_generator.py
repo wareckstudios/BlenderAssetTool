@@ -34,3 +34,18 @@ class BaseGenerator:
             raise ValueError("Cannot tag an empty object reference.")
         obj[GENERATED_OBJECT_TAG] = True
         obj[GENERATED_GENERATOR_TAG] = self.generator_id
+
+    def assign_materials(self, context, objects, style):
+        """Apply the generator profile through the shared material layer."""
+        from ..materials.material_assignment import assign_materials_to_objects
+        from ..properties.material_tuning_properties import (
+            get_material_tuning_settings,
+        )
+
+        tuning = get_material_tuning_settings(context, self.generator_id)
+        return assign_materials_to_objects(
+            objects,
+            self.generator_id,
+            style,
+            tuning,
+        )

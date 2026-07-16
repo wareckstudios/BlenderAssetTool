@@ -1,0 +1,94 @@
+"""Blender storage and snapshots for constrained material fine tuning."""
+
+import bpy
+from bpy.props import FloatProperty, FloatVectorProperty
+
+from ..materials.material_tuning import (
+    DEFAULT_MATERIAL_TUNING,
+    LIGHT_COLOR_DEFAULT,
+    LIGHT_COLOR_DESCRIPTION,
+    LIGHT_COLOR_LABEL,
+    LIGHT_COLOR_MAXIMUM,
+    LIGHT_COLOR_MINIMUM,
+    MATERIAL_TUNING_SPECS,
+    MaterialTuningConfig,
+)
+from ..styles.style_config import SCENE_PROPERTY_NAME
+
+
+PROFILE_PROPERTY_NAMES = {
+    "classic_street_lamp": "classic_material_tuning",
+    "bad_street_lamp": "bad_material_tuning",
+    "rich_street_lamp": "rich_material_tuning",
+}
+
+
+def _scalar_property(name):
+    spec = MATERIAL_TUNING_SPECS[name]
+    return FloatProperty(
+        name=spec.label,
+        description=spec.description,
+        min=spec.minimum,
+        max=spec.maximum,
+        default=spec.default,
+        precision=3,
+    )
+
+
+class BlenderToolMaterialTuningProperties(bpy.types.PropertyGroup):
+    """Constrained offsets stored separately for each lamp profile."""
+
+    metal_hue_shift: _scalar_property("metal_hue_shift")
+    metal_brightness: _scalar_property("metal_brightness")
+    roughness_offset: _scalar_property("roughness_offset")
+    metallic_offset: _scalar_property("metallic_offset")
+    surface_structure_strength: _scalar_property("surface_structure_strength")
+    glass_roughness_offset: _scalar_property("glass_roughness_offset")
+    glass_transmission_offset: _scalar_property("glass_transmission_offset")
+    light_color: FloatVectorProperty(
+        name=LIGHT_COLOR_LABEL,
+        description=LIGHT_COLOR_DESCRIPTION,
+        size=4,
+        subtype="COLOR_GAMMA",
+        min=LIGHT_COLOR_MINIMUM,
+        max=LIGHT_COLOR_MAXIMUM,
+        default=LIGHT_COLOR_DEFAULT,
+    )
+    emission_strength_scale: _scalar_property("emission_strength_scale")
+
+
+def get_material_tuning_property_group(context, profile_identifier):
+    """Return editable tuning storage for one lamp material profile."""
+    scene = getattr(context, "scene", None)
+    if scene is None:
+        raise RuntimeError("No active Blender scene is available.")
+    tool_properties = getattr(scene, SCENE_PROPERTY_NAME, None)
+    if tool_properties is None:
+        raise RuntimeError("BlenderTool settings are not registered.")
+    try:
+        property_name = PROFILE_PROPERTY_NAMES[profile_identifier]
+    except KeyError as exc:
+        raise ValueError(
+            f"Unknown material tuning profile: {profile_identifier}"
+        ) from exc
+    properties = getattr(tool_properties, property_name, None)
+    if properties is None:
+        raise RuntimeError(
+            f"Material tuning for '{profile_identifier}' is not registered."
+        )
+    return properties
+
+
+def get_material_tuning_settings(context, profile_identifier):
+    """Return a detached tuning snapshot for material logic."""
+    properties = get_material_tuning_property_group(context, profile_identifier)
+    return MaterialTuningConfig.from_properties(properties)
+
+
+def reset_material_tuning(properties):
+    """Reset one profile's editable storage to the neutral profile defaults."""
+    if properties is None:
+        raise ValueError("Material tuning properties are not available.")
+    for name, value in DEFAULT_MATERIAL_TUNING.as_dict().items():
+        setattr(properties, name, value)
+    return DEFAULT_MATERIAL_TUNING

@@ -26,10 +26,32 @@ from BlenderTool.generators.classic_street_lamp_generator import (  # noqa: E402
     resolve_classic_street_lamp_style,
 )
 from BlenderTool.generators.rich_street_lamp_generator import (  # noqa: E402
-    MATERIAL_ROLE_PROPERTY,
-    MATERIAL_ROLES,
     RICH_STREET_LAMP_GENERATOR_ID,
     resolve_rich_street_lamp_style,
+)
+from BlenderTool.materials.material_assignment import (  # noqa: E402
+    MATERIAL_ASSIGNMENT_COUNT_PROPERTY,
+    MATERIAL_NAME_PROPERTY,
+)
+from BlenderTool.materials.material_factory import (  # noqa: E402
+    MATERIAL_STRUCTURE_STRENGTH_PROPERTY,
+    MATERIAL_STYLE_SIGNATURE_PROPERTY,
+    resolve_material_definition,
+)
+from BlenderTool.materials.material_profiles import (  # noqa: E402
+    MATERIAL_PROFILES,
+    get_material_profile,
+)
+from BlenderTool.materials.material_roles import (  # noqa: E402
+    MANAGED_MATERIAL_PROPERTY,
+    MATERIAL_PROFILE_PROPERTY,
+    MATERIAL_ROLE_PROPERTY,
+    MATERIAL_ROLES,
+)
+from BlenderTool.materials.material_tuning import (  # noqa: E402
+    DEFAULT_MATERIAL_TUNING,
+    MATERIAL_TUNING_SPECS,
+    MaterialTuningConfig,
 )
 from BlenderTool.properties.bad_street_lamp_properties import (  # noqa: E402
     get_bad_street_lamp_dimensions,
@@ -40,7 +62,13 @@ from BlenderTool.properties.classic_street_lamp_properties import (  # noqa: E40
 from BlenderTool.properties.rich_street_lamp_properties import (  # noqa: E402
     get_rich_street_lamp_dimensions,
 )
+from BlenderTool.properties.material_tuning_properties import (  # noqa: E402
+    get_material_tuning_settings,
+)
 from BlenderTool.properties.tool_properties import (  # noqa: E402
+    BAD_STREET_LAMP_ASSET_TYPE,
+    CLASSIC_STREET_LAMP_ASSET_TYPE,
+    RICH_STREET_LAMP_ASSET_TYPE,
     apply_style_preset,
 )
 from BlenderTool.styles.style_config import get_style_settings  # noqa: E402
@@ -90,6 +118,11 @@ def _assert_no_legacy_identifiers():
     assert "GROUNDED_STYLIZED" not in rich_source
     assert "MORE_REALISTIC" not in rich_source
     assert "MORE_SIMPLIFIED" not in rich_source
+    for source in (PROJECT_ROOT / "materials").glob("*.py"):
+        text = source.read_text(encoding="utf-8")
+        assert "GROUNDED_STYLIZED" not in text, source
+        assert "MORE_REALISTIC" not in text, source
+        assert "MORE_SIMPLIFIED" not in text, source
 
 
 def _assert_identity_transform(obj):
@@ -153,11 +186,62 @@ def _validate_asset(generator_id, expected_height, expected_root_name):
     return objects, meshes, root
 
 
-def _validate_rich_material_roles(meshes):
+def _principled_input(material, *names):
+    node = material.node_tree.nodes.get("BlenderTool_PrincipledBSDF")
+    assert node is not None, material.name
+    for name in names:
+        socket = node.inputs.get(name)
+        if socket is not None:
+            return socket.default_value
+    raise AssertionError((material.name, names))
+
+
+def _validate_material_assignment(generator_id, meshes, root):
     roles = {obj.get(MATERIAL_ROLE_PROPERTY) for obj in meshes}
-    assert roles == MATERIAL_ROLES
+    assert roles.issubset(MATERIAL_ROLES)
+    assert root.get(MATERIAL_PROFILE_PROPERTY) == generator_id
+    assert int(root[MATERIAL_ASSIGNMENT_COUNT_PROPERTY]) == len(meshes)
     for obj in meshes:
         assert obj.get(MATERIAL_ROLE_PROPERTY) in MATERIAL_ROLES, obj.name
+        assert obj.get(MATERIAL_PROFILE_PROPERTY) == generator_id
+        assert len(obj.data.materials) == 1, obj.name
+        material = obj.data.materials[0]
+        assert obj.get(MATERIAL_NAME_PROPERTY) == material.name
+        assert material.get(MANAGED_MATERIAL_PROPERTY) is True
+        assert material.get(MATERIAL_PROFILE_PROPERTY) == generator_id
+        assert material.get(MATERIAL_ROLE_PROPERTY) == obj.get(
+            MATERIAL_ROLE_PROPERTY
+        )
+        assert material.get(MATERIAL_STYLE_SIGNATURE_PROPERTY)
+        assert material.use_nodes
+        node_types = {node.bl_idname for node in material.node_tree.nodes}
+        basic_nodes = {
+            "ShaderNodeBsdfPrincipled",
+            "ShaderNodeOutputMaterial",
+        }
+        structure_nodes = {
+            "ShaderNodeTexCoord",
+            "ShaderNodeTexNoise",
+            "ShaderNodeMapRange",
+            "ShaderNodeBump",
+        }
+        assert node_types.issubset(basic_nodes | structure_nodes), material.name
+        role = obj.get(MATERIAL_ROLE_PROPERTY)
+        if role in {"METAL_PRIMARY", "METAL_DECORATIVE"}:
+            assert node_types == basic_nodes | structure_nodes, material.name
+            assert float(material[MATERIAL_STRUCTURE_STRENGTH_PROPERTY]) > 0.0
+        else:
+            assert node_types == basic_nodes, material.name
+    return roles
+
+
+def _validate_rich_material_roles(meshes, root):
+    roles = _validate_material_assignment(
+        RICH_STREET_LAMP_GENERATOR_ID,
+        meshes,
+        root,
+    )
+    assert roles == MATERIAL_ROLES
     role_by_name = {obj.name: obj.get(MATERIAL_ROLE_PROPERTY) for obj in meshes}
     assert role_by_name["SM_RichStreetLamp_GlassPanels"] == "GLASS"
     assert role_by_name["SM_RichStreetLamp_LightSource"] == "LIGHT_SOURCE"
@@ -171,11 +255,19 @@ def _test_presets(settings):
         remove_generated_objects()
         apply_style_preset(settings.style, preset)
         assert bpy.ops.blendertool.generate_classic_street_lamp() == {"FINISHED"}
-        objects, meshes, _root = _validate_asset(
+        objects, meshes, root = _validate_asset(
             CLASSIC_STREET_LAMP_GENERATOR_ID,
             5.8,
             "SM_ClassicStreetLamp_Root",
         )
+        classic_roles = _validate_material_assignment(
+            CLASSIC_STREET_LAMP_GENERATOR_ID,
+            meshes,
+            root,
+        )
+        assert {"METAL_PRIMARY", "LIGHT_SOURCE"}.issubset(classic_roles)
+        if preset != "MORE_SIMPLIFIED":
+            assert "METAL_DECORATIVE" in classic_roles
         classic_metrics[preset] = (
             len(objects),
             sum(len(obj.data.vertices) for obj in meshes),
@@ -208,6 +300,14 @@ def _test_presets(settings):
             5.2,
             "SM_BadStreetLamp_Root",
         )
+        bad_roles = _validate_material_assignment(
+            BAD_STREET_LAMP_GENERATOR_ID,
+            meshes,
+            root,
+        )
+        assert {"METAL_PRIMARY", "GLASS"}.issubset(bad_roles)
+        if preset != "MORE_SIMPLIFIED":
+            assert "METAL_DECORATIVE" in bad_roles
         bad_metrics[preset] = (
             len(objects),
             sum(len(obj.data.vertices) for obj in meshes),
@@ -256,7 +356,7 @@ def _test_presets(settings):
             6.2,
             "SM_RichStreetLamp_Root",
         )
-        _validate_rich_material_roles(meshes)
+        _validate_rich_material_roles(meshes, root)
         rich_metrics[preset] = (
             len(objects),
             sum(len(obj.data.vertices) for obj in meshes),
@@ -306,6 +406,402 @@ def _test_presets(settings):
         > rich_resolved["MORE_SIMPLIFIED"].detail_ring_count
     )
     return classic_metrics, bad_metrics, rich_metrics
+
+
+def _assert_close(actual, expected, tolerance=1e-6):
+    if hasattr(actual, "__len__") and not isinstance(actual, str):
+        assert len(actual) == len(expected)
+        assert all(
+            abs(float(left) - float(right)) <= tolerance
+            for left, right in zip(actual, expected)
+        ), (tuple(actual), tuple(expected))
+    else:
+        assert abs(float(actual) - float(expected)) <= tolerance, (
+            actual,
+            expected,
+        )
+
+
+def _managed_material(profile_identifier, role):
+    matches = [
+        material
+        for material in bpy.data.materials
+        if material.get(MANAGED_MATERIAL_PROPERTY) is True
+        and material.get(MATERIAL_PROFILE_PROPERTY) == profile_identifier
+        and material.get(MATERIAL_ROLE_PROPERTY) == role
+    ]
+    assert len(matches) == 1, (profile_identifier, role, [mat.name for mat in matches])
+    return matches[0]
+
+
+def _test_material_profiles_and_factory(settings):
+    assert tuple(MATERIAL_PROFILES) == (
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+        BAD_STREET_LAMP_GENERATOR_ID,
+        RICH_STREET_LAMP_GENERATOR_ID,
+    )
+    classic_profile = get_material_profile(CLASSIC_STREET_LAMP_GENERATOR_ID)
+    bad_profile = get_material_profile(BAD_STREET_LAMP_GENERATOR_ID)
+    rich_profile = get_material_profile(RICH_STREET_LAMP_GENERATOR_ID)
+    classic_primary_definition = classic_profile.definition_for("METAL_PRIMARY")
+    bad_primary_definition = bad_profile.definition_for("METAL_PRIMARY")
+    rich_primary_definition = rich_profile.definition_for("METAL_PRIMARY")
+    rich_decorative_definition = rich_profile.definition_for("METAL_DECORATIVE")
+
+    assert classic_primary_definition.base_color == (0.48, 0.50, 0.52, 1.0)
+    assert classic_primary_definition.metallic == 0.75
+    assert classic_primary_definition.roughness == 0.38
+    assert max(classic_primary_definition.base_color[:3]) - min(
+        classic_primary_definition.base_color[:3]
+    ) <= 0.041
+
+    assert bad_primary_definition.base_color == (0.32, 0.34, 0.35, 1.0)
+    assert bad_primary_definition.metallic == 0.55
+    assert bad_primary_definition.roughness == 0.62
+    assert max(bad_primary_definition.base_color[:3]) - min(
+        bad_primary_definition.base_color[:3]
+    ) <= 0.041
+
+    assert rich_primary_definition.base_color == (0.018, 0.020, 0.024, 1.0)
+    assert rich_primary_definition.metallic == 0.78
+    assert rich_primary_definition.roughness == 0.48
+    assert rich_primary_definition.roughness_variation == 0.055
+    assert rich_decorative_definition.base_color == (0.030, 0.032, 0.037, 1.0)
+    assert rich_decorative_definition.metallic == 0.82
+    assert 0.40 <= rich_decorative_definition.roughness <= 0.44
+    assert rich_primary_definition.roughness > 0.27
+    assert rich_primary_definition.metallic < 0.92
+
+    assert classic_profile.definition_for("LIGHT_SOURCE").emission_strength == 4.0
+    assert bad_profile.definition_for("GLASS").roughness == 0.52
+    assert rich_profile.definition_for("GLASS").transmission_weight == 0.88
+
+    remove_generated_objects()
+    for material in list(bpy.data.materials):
+        if material.get(MANAGED_MATERIAL_PROPERTY, False):
+            bpy.data.materials.remove(material)
+
+    apply_style_preset(settings.style, "GROUNDED_STYLIZED")
+    assert bpy.ops.blendertool.generate_classic_street_lamp() == {"FINISHED"}
+    assert bpy.ops.blendertool.generate_bad_street_lamp() == {"FINISHED"}
+    assert bpy.ops.blendertool.generate_rich_street_lamp() == {"FINISHED"}
+
+    generated_by_profile = {
+        profile_identifier: get_generated_objects(profile_identifier)
+        for profile_identifier in MATERIAL_PROFILES
+    }
+    for profile_identifier, objects in generated_by_profile.items():
+        roots = [obj for obj in objects if obj.type == "EMPTY"]
+        meshes = [obj for obj in objects if obj.type == "MESH"]
+        assert len(roots) == 1
+        roles = _validate_material_assignment(
+            profile_identifier,
+            meshes,
+            roots[0],
+        )
+        if profile_identifier == RICH_STREET_LAMP_GENERATOR_ID:
+            assert roles == MATERIAL_ROLES
+
+    managed_materials = [
+        material
+        for material in bpy.data.materials
+        if material.get(MANAGED_MATERIAL_PROPERTY) is True
+    ]
+    assert len(managed_materials) == 10
+    assert len({material.name for material in managed_materials}) == 10
+
+    style = get_style_settings(bpy.context)
+    material_cases = (
+        (CLASSIC_STREET_LAMP_GENERATOR_ID, "METAL_PRIMARY"),
+        (CLASSIC_STREET_LAMP_GENERATOR_ID, "LIGHT_SOURCE"),
+        (BAD_STREET_LAMP_GENERATOR_ID, "GLASS"),
+        (RICH_STREET_LAMP_GENERATOR_ID, "METAL_PRIMARY"),
+        (RICH_STREET_LAMP_GENERATOR_ID, "GLASS"),
+        (RICH_STREET_LAMP_GENERATOR_ID, "LIGHT_SOURCE"),
+    )
+    for profile_identifier, role in material_cases:
+        profile = get_material_profile(profile_identifier)
+        tuning = get_material_tuning_settings(
+            bpy.context,
+            profile_identifier,
+        )
+        expected = resolve_material_definition(
+            profile.definition_for(role),
+            style,
+            role,
+            tuning,
+        )
+        material = _managed_material(profile_identifier, role)
+        _assert_close(_principled_input(material, "Base Color"), expected.base_color)
+        _assert_close(_principled_input(material, "Metallic"), expected.metallic)
+        _assert_close(_principled_input(material, "Roughness"), expected.roughness)
+        _assert_close(
+            _principled_input(material, "Transmission Weight", "Transmission"),
+            expected.transmission_weight,
+        )
+        _assert_close(_principled_input(material, "Alpha"), expected.alpha)
+        _assert_close(
+            _principled_input(material, "Emission Color", "Emission"),
+            expected.emission_color,
+        )
+        _assert_close(
+            _principled_input(material, "Emission Strength"),
+            expected.emission_strength,
+        )
+
+    classic_primary = _managed_material(
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+        "METAL_PRIMARY",
+    )
+    classic_pointer = classic_primary.as_pointer()
+    grounded_roughness = float(_principled_input(classic_primary, "Roughness"))
+    grounded_metallic = float(_principled_input(classic_primary, "Metallic"))
+    managed_count = len(managed_materials)
+
+    apply_style_preset(settings.style, "MORE_REALISTIC")
+    assert bpy.ops.blendertool.regenerate_classic_street_lamp() == {"FINISHED"}
+    updated_primary = _managed_material(
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+        "METAL_PRIMARY",
+    )
+    assert updated_primary.as_pointer() == classic_pointer
+    assert len(
+        [
+            material
+            for material in bpy.data.materials
+            if material.get(MANAGED_MATERIAL_PROPERTY) is True
+        ]
+    ) == managed_count
+    assert float(_principled_input(updated_primary, "Roughness")) != grounded_roughness
+    assert float(_principled_input(updated_primary, "Metallic")) != grounded_metallic
+
+    remove_generated_objects()
+    apply_style_preset(settings.style, "GROUNDED_STYLIZED")
+    return tuple(sorted(material.name for material in managed_materials))
+
+
+def _geometry_snapshot(generator_id):
+    return {
+        obj.name: (
+            obj.as_pointer(),
+            tuple(tuple(float(value) for value in vertex.co) for vertex in obj.data.vertices),
+            tuple(tuple(polygon.vertices) for polygon in obj.data.polygons),
+        )
+        for obj in get_generated_objects(generator_id)
+        if obj.type == "MESH"
+    }
+
+
+def _profile_material_state(profile_identifier):
+    return {
+        material.name: (
+            material.as_pointer(),
+            material.get(MATERIAL_STYLE_SIGNATURE_PROPERTY),
+        )
+        for material in bpy.data.materials
+        if material.get(MANAGED_MATERIAL_PROPERTY) is True
+        and material.get(MATERIAL_PROFILE_PROPERTY) == profile_identifier
+    }
+
+
+def _managed_material_count():
+    return sum(
+        1
+        for material in bpy.data.materials
+        if material.get(MANAGED_MATERIAL_PROPERTY) is True
+    )
+
+
+def _test_material_tuning(settings):
+    asset_types = (
+        CLASSIC_STREET_LAMP_ASSET_TYPE,
+        BAD_STREET_LAMP_ASSET_TYPE,
+        RICH_STREET_LAMP_ASSET_TYPE,
+    )
+    for asset_type in asset_types:
+        settings.lamp_asset_type = asset_type
+        assert bpy.ops.blendertool.reset_material_defaults() == {"FINISHED"}
+
+    classic_properties = settings.classic_material_tuning
+    bad_properties = settings.bad_material_tuning
+    rich_properties = settings.rich_material_tuning
+    for properties in (classic_properties, bad_properties, rich_properties):
+        snapshot = MaterialTuningConfig.from_properties(properties)
+        assert snapshot == DEFAULT_MATERIAL_TUNING
+        for name, spec in MATERIAL_TUNING_SPECS.items():
+            rna_property = properties.bl_rna.properties[name]
+            assert abs(float(rna_property.hard_min) - spec.minimum) < 1e-8
+            assert abs(float(rna_property.hard_max) - spec.maximum) < 1e-8
+        light_property = properties.bl_rna.properties["light_color"]
+        assert abs(float(light_property.hard_min) - 0.75) < 1e-8
+        assert abs(float(light_property.hard_max) - 1.0) < 1e-8
+
+    remove_generated_objects()
+    apply_style_preset(settings.style, "GROUNDED_STYLIZED")
+    assert bpy.ops.blendertool.generate_classic_street_lamp() == {"FINISHED"}
+    assert bpy.ops.blendertool.generate_bad_street_lamp() == {"FINISHED"}
+    assert bpy.ops.blendertool.generate_rich_street_lamp() == {"FINISHED"}
+
+    settings.lamp_asset_type = CLASSIC_STREET_LAMP_ASSET_TYPE
+    classic_geometry_before = _geometry_snapshot(CLASSIC_STREET_LAMP_GENERATOR_ID)
+    bad_state_before = _profile_material_state(BAD_STREET_LAMP_GENERATOR_ID)
+    rich_state_before = _profile_material_state(RICH_STREET_LAMP_GENERATOR_ID)
+    material_pointers_before = {
+        material.name: material.as_pointer()
+        for material in bpy.data.materials
+        if material.get(MANAGED_MATERIAL_PROPERTY) is True
+    }
+    material_count_before = _managed_material_count()
+
+    classic_properties.metal_hue_shift = 0.04
+    classic_properties.metal_brightness = 0.86
+    classic_properties.roughness_offset = 0.12
+    classic_properties.metallic_offset = -0.08
+    classic_properties.surface_structure_strength = 0.35
+    classic_properties.glass_roughness_offset = 0.10
+    classic_properties.glass_transmission_offset = -0.10
+    classic_properties.light_color = (0.80, 0.90, 1.0, 1.0)
+    classic_properties.emission_strength_scale = 1.25
+    assert MaterialTuningConfig.from_properties(bad_properties) == DEFAULT_MATERIAL_TUNING
+    assert MaterialTuningConfig.from_properties(rich_properties) == DEFAULT_MATERIAL_TUNING
+
+    assert bpy.ops.blendertool.apply_material_tuning() == {"FINISHED"}
+    assert _geometry_snapshot(CLASSIC_STREET_LAMP_GENERATOR_ID) == classic_geometry_before
+    assert _profile_material_state(BAD_STREET_LAMP_GENERATOR_ID) == bad_state_before
+    assert _profile_material_state(RICH_STREET_LAMP_GENERATOR_ID) == rich_state_before
+    assert _managed_material_count() == material_count_before
+    assert {
+        material.name: material.as_pointer()
+        for material in bpy.data.materials
+        if material.get(MANAGED_MATERIAL_PROPERTY) is True
+    } == material_pointers_before
+
+    style = get_style_settings(bpy.context)
+    classic_tuning = get_material_tuning_settings(
+        bpy.context,
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+    )
+    classic_profile = get_material_profile(CLASSIC_STREET_LAMP_GENERATOR_ID)
+    expected_primary = resolve_material_definition(
+        classic_profile.definition_for("METAL_PRIMARY"),
+        style,
+        "METAL_PRIMARY",
+        classic_tuning,
+    )
+    classic_primary = _managed_material(
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+        "METAL_PRIMARY",
+    )
+    _assert_close(_principled_input(classic_primary, "Base Color"), expected_primary.base_color)
+    _assert_close(_principled_input(classic_primary, "Metallic"), expected_primary.metallic)
+    _assert_close(_principled_input(classic_primary, "Roughness"), expected_primary.roughness)
+    variation_node = classic_primary.node_tree.nodes.get(
+        "BlenderTool_RoughnessVariation"
+    )
+    assert variation_node is not None
+    _assert_close(
+        variation_node.inputs["To Min"].default_value,
+        max(0.0, expected_primary.roughness - expected_primary.roughness_variation),
+    )
+    _assert_close(
+        variation_node.inputs["To Max"].default_value,
+        min(1.0, expected_primary.roughness + expected_primary.roughness_variation),
+    )
+    expected_light = resolve_material_definition(
+        classic_profile.definition_for("LIGHT_SOURCE"),
+        style,
+        "LIGHT_SOURCE",
+        classic_tuning,
+    )
+    classic_light = _managed_material(
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+        "LIGHT_SOURCE",
+    )
+    _assert_close(
+        _principled_input(classic_light, "Emission Color", "Emission"),
+        expected_light.emission_color,
+    )
+    _assert_close(
+        _principled_input(classic_light, "Emission Strength"),
+        expected_light.emission_strength,
+    )
+
+    assert bpy.ops.blendertool.apply_material_tuning() == {"FINISHED"}
+    assert _managed_material_count() == material_count_before
+    assert _geometry_snapshot(CLASSIC_STREET_LAMP_GENERATOR_ID) == classic_geometry_before
+
+    assert bpy.ops.blendertool.reset_material_defaults() == {"FINISHED"}
+    assert get_material_tuning_settings(
+        bpy.context,
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+    ) == DEFAULT_MATERIAL_TUNING
+    assert _geometry_snapshot(CLASSIC_STREET_LAMP_GENERATOR_ID) == classic_geometry_before
+    reset_expected = resolve_material_definition(
+        classic_profile.definition_for("METAL_PRIMARY"),
+        style,
+        "METAL_PRIMARY",
+        DEFAULT_MATERIAL_TUNING,
+    )
+    _assert_close(
+        _principled_input(classic_primary, "Base Color"),
+        reset_expected.base_color,
+    )
+    _assert_close(
+        _principled_input(classic_primary, "Roughness"),
+        reset_expected.roughness,
+    )
+    _assert_close(
+        float(classic_primary[MATERIAL_STRUCTURE_STRENGTH_PROPERTY]),
+        reset_expected.roughness_variation,
+    )
+
+    settings.lamp_asset_type = RICH_STREET_LAMP_ASSET_TYPE
+    classic_state_before_rich = _profile_material_state(
+        CLASSIC_STREET_LAMP_GENERATOR_ID
+    )
+    rich_properties.roughness_offset = 0.08
+    rich_properties.surface_structure_strength = 0.50
+    rich_material_pointer = _managed_material(
+        RICH_STREET_LAMP_GENERATOR_ID,
+        "METAL_PRIMARY",
+    ).as_pointer()
+    assert bpy.ops.blendertool.regenerate_rich_street_lamp() == {"FINISHED"}
+    rich_primary = _managed_material(
+        RICH_STREET_LAMP_GENERATOR_ID,
+        "METAL_PRIMARY",
+    )
+    assert rich_primary.as_pointer() == rich_material_pointer
+    assert _profile_material_state(
+        CLASSIC_STREET_LAMP_GENERATOR_ID
+    ) == classic_state_before_rich
+    assert _managed_material_count() == material_count_before
+    rich_expected = resolve_material_definition(
+        get_material_profile(RICH_STREET_LAMP_GENERATOR_ID).definition_for(
+            "METAL_PRIMARY"
+        ),
+        style,
+        "METAL_PRIMARY",
+        get_material_tuning_settings(
+            bpy.context,
+            RICH_STREET_LAMP_GENERATOR_ID,
+        ),
+    )
+    _assert_close(_principled_input(rich_primary, "Roughness"), rich_expected.roughness)
+    assert bpy.ops.blendertool.regenerate_rich_street_lamp() == {"FINISHED"}
+    assert _managed_material(
+        RICH_STREET_LAMP_GENERATOR_ID,
+        "METAL_PRIMARY",
+    ).as_pointer() == rich_material_pointer
+    assert _managed_material_count() == material_count_before
+    assert bpy.ops.blendertool.reset_material_defaults() == {"FINISHED"}
+    assert _managed_material_count() == material_count_before
+
+    settings.lamp_asset_type = CLASSIC_STREET_LAMP_ASSET_TYPE
+    return {
+        "material_count": material_count_before,
+        "classic_tuned_roughness": expected_primary.roughness,
+        "rich_tuned_roughness": rich_expected.roughness,
+    }
 
 
 def _test_coexistence_and_custom_dimensions(settings):
@@ -369,10 +865,15 @@ def _test_coexistence_and_custom_dimensions(settings):
         setattr(classic, name, value)
     apply_style_preset(settings.style, "GROUNDED_STYLIZED")
     assert bpy.ops.blendertool.regenerate_classic_street_lamp() == {"FINISHED"}
-    _validate_asset(
+    _classic_objects, classic_meshes, classic_root = _validate_asset(
         CLASSIC_STREET_LAMP_GENERATOR_ID,
         6.4,
         "SM_ClassicStreetLamp_Root",
+    )
+    _validate_material_assignment(
+        CLASSIC_STREET_LAMP_GENERATOR_ID,
+        classic_meshes,
+        classic_root,
     )
 
     bad = settings.bad_street_lamp
@@ -395,10 +896,15 @@ def _test_coexistence_and_custom_dimensions(settings):
     for name, value in bad_values.items():
         setattr(bad, name, value)
     assert bpy.ops.blendertool.regenerate_bad_street_lamp() == {"FINISHED"}
-    _validate_asset(
+    _bad_objects, bad_meshes, bad_root = _validate_asset(
         BAD_STREET_LAMP_GENERATOR_ID,
         6.3,
         "SM_BadStreetLamp_Root",
+    )
+    _validate_material_assignment(
+        BAD_STREET_LAMP_GENERATOR_ID,
+        bad_meshes,
+        bad_root,
     )
 
     rich = settings.rich_street_lamp
@@ -430,7 +936,7 @@ def _test_coexistence_and_custom_dimensions(settings):
         7.1,
         "SM_RichStreetLamp_Root",
     )
-    _validate_rich_material_roles(rich_meshes)
+    _validate_rich_material_roles(rich_meshes, _root)
 
 
 def main():
@@ -523,6 +1029,8 @@ def main():
         assert not settings.style.preset_modified
 
         classic_metrics, bad_metrics, rich_metrics = _test_presets(settings)
+        material_names = _test_material_profiles_and_factory(settings)
+        tuning_metrics = _test_material_tuning(settings)
         _test_coexistence_and_custom_dimensions(settings)
 
         assert bpy.ops.blendertool.generate_test_asset() == {"FINISHED"}
@@ -533,6 +1041,8 @@ def main():
         print("CLASSIC_METRICS", classic_metrics)
         print("BAD_METRICS", bad_metrics)
         print("RICH_METRICS", rich_metrics)
+        print("MANAGED_MATERIALS", material_names)
+        print("MATERIAL_TUNING", tuning_metrics)
         print("BLENDERTOOL_SMOKE_TEST_OK")
     finally:
         BlenderTool.unregister()

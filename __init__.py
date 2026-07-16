@@ -3,7 +3,7 @@
 bl_info = {
     "name": "BlenderTool",
     "author": "BlenderTool Contributors",
-    "version": (0, 7, 0),
+    "version": (0, 9, 0),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar > BlenderTool",
     "description": "Modular foundation for procedural asset generators",

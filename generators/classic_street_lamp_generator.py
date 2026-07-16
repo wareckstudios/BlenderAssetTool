@@ -7,6 +7,7 @@ import bmesh
 import bpy
 
 from .base_generator import BaseGenerator
+from ..materials.material_roles import MaterialRole, set_material_role
 from ..properties.classic_street_lamp_properties import (
     ClassicStreetLampDimensions,
     get_classic_street_lamp_dimensions,
@@ -413,7 +414,14 @@ class ClassicStreetLampGenerator(BaseGenerator):
         self.tag_generated_object(root)
         return root
 
-    def _create_mesh_object(self, name, builder, collection, root):
+    def _create_mesh_object(
+        self,
+        name,
+        builder,
+        collection,
+        root,
+        material_role,
+    ):
         if not builder.vertices or not builder.faces:
             raise ValueError(f"Mesh '{name}' has no geometry.")
 
@@ -436,6 +444,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
             obj = bpy.data.objects.new(name, mesh)
             collection.objects.link(obj)
             obj.parent = root
+            set_material_role(obj, material_role)
             self.tag_generated_object(obj)
             return obj
         except Exception:
@@ -580,6 +589,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                 base_builder,
                 collection,
                 root,
+                MaterialRole.METAL_PRIMARY,
             )
             created_objects.append(base)
             self._add_bevel(base, resolved, 0.55)
@@ -638,6 +648,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                 pole_builder,
                 collection,
                 root,
+                MaterialRole.METAL_PRIMARY,
             )
             created_objects.append(pole)
             self._add_bevel(pole, resolved, 0.22)
@@ -692,6 +703,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                     adapter_builder,
                     collection,
                     root,
+                    MaterialRole.METAL_DECORATIVE,
                 )
                 created_objects.append(adapter)
                 self._add_bevel(adapter, resolved, 0.34)
@@ -703,6 +715,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                 head_builder,
                 collection,
                 root,
+                MaterialRole.METAL_PRIMARY,
             )
             created_objects.append(head)
             self._add_bevel(head, resolved, 0.48)
@@ -743,6 +756,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                     housing_builder,
                     collection,
                     root,
+                    MaterialRole.METAL_DECORATIVE,
                 )
                 created_objects.append(housing)
                 self._add_bevel(housing, resolved, 0.18)
@@ -777,6 +791,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                 panel_builder,
                 collection,
                 root,
+                MaterialRole.LIGHT_SOURCE,
             )
             created_objects.append(light_panel)
             self._add_bevel(light_panel, resolved, 0.12)
@@ -804,6 +819,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                     seam_builder,
                     collection,
                     root,
+                    MaterialRole.METAL_DECORATIVE,
                 )
                 created_objects.append(seam)
                 self._add_bevel(seam, resolved, 0.10)
@@ -832,12 +848,14 @@ class ClassicStreetLampGenerator(BaseGenerator):
                     fastener_builder,
                     collection,
                     root,
+                    MaterialRole.METAL_DECORATIVE,
                 )
                 created_objects.append(fasteners)
                 self._add_bevel(fasteners, resolved, 0.10)
 
             root["blender_tool_part_count"] = len(created_objects) - 1
             root["blender_tool_style_detail_tier"] = resolved.detail_tier
+            self.assign_materials(context, created_objects, style)
             return root
         except Exception:
             remove_objects(created_objects)

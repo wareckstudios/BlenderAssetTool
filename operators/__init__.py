@@ -17,12 +17,18 @@ from .generate_rich_street_lamp import (
     BLENDERTOOL_OT_regenerate_rich_street_lamp,
 )
 from .reset_style_preset import BLENDERTOOL_OT_reset_style_preset
+from .material_tuning import (
+    BLENDERTOOL_OT_apply_material_tuning,
+    BLENDERTOOL_OT_reset_material_defaults,
+)
 
 
 _CLASSES = (
     BLENDERTOOL_OT_generate_test_asset,
     BLENDERTOOL_OT_delete_generated_assets,
     BLENDERTOOL_OT_reset_style_preset,
+    BLENDERTOOL_OT_apply_material_tuning,
+    BLENDERTOOL_OT_reset_material_defaults,
     BLENDERTOOL_OT_generate_classic_street_lamp,
     BLENDERTOOL_OT_regenerate_classic_street_lamp,
     BLENDERTOOL_OT_generate_bad_street_lamp,

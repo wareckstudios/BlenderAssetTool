@@ -1,11 +1,10 @@
 # BlenderTool
 
 BlenderTool ist ein modular erweiterbares Blender-Add-on für prozedurale
-3D-Assets. Version 0.7 enthält das gemeinsame Style-System sowie drei klar
+3D-Assets. Version 0.9 enthält das gemeinsame Style- und Materialsystem sowie drei klar
 getrennte Straßenlaternen-Generatoren: `ClassicStreetLampGenerator` und
-`BadStreetLampGenerator` sowie `RichStreetLampGenerator`. Materialien,
-Texturen und Exportfunktionen sind
-bewusst noch nicht enthalten.
+`BadStreetLampGenerator` sowie `RichStreetLampGenerator`. Texturen und
+Exportfunktionen sind bewusst noch nicht enthalten.
 
 ## Voraussetzungen und Installation
 
@@ -15,9 +14,9 @@ bewusst noch nicht enthalten.
 
 Zur Installation den Projektordner als `BlenderTool.zip` packen. Im Archiv
 muss der Ordner `BlenderTool` liegen, dessen oberste Ebene `__init__.py`,
-`generators/`, `operators/`, `properties/`, `styles/`, `ui/` und `utils/`
-enthält. Danach in Blender unter **Edit > Preferences > Add-ons > Install from
-Disk...** auswählen und aktivieren.
+`generators/`, `materials/`, `operators/`, `properties/`, `styles/`, `ui/` und
+`utils/` enthält. Danach in Blender unter **Edit > Preferences > Add-ons >
+Install from Disk...** auswählen und aktivieren.
 
 ## Verwendung
 
@@ -27,7 +26,10 @@ Disk...** auswählen und aktivieren.
    Lamp** und **Rich Street Lamp** wählen.
 4. Die typabhängigen Maße einstellen und das Asset erzeugen.
 5. **Regenerate ...** ersetzt nur Assets derselben Generator-ID.
-6. **Erzeugte Assets löschen** entfernt alle verwalteten Objekte aus
+6. Unter **Material Tuning** kleine typabhängige Abweichungen einstellen und
+   mit **Apply Material Tuning** ohne Geometrieneuerzeugung anwenden.
+7. **Reset Material Defaults** stellt das ausgewählte Profil wieder her.
+8. **Erzeugte Assets löschen** entfernt alle verwalteten Objekte aus
    `BlenderTool_Generated`.
 
 Classic, Bad und Rich Street Lamp können gleichzeitig in derselben Szene
@@ -252,11 +254,85 @@ auf Mastschlankheit, dekorative Skalierung, Sockelstufen, Zierring-Anzahl,
 Armkrümmung, Rahmenunterteilung, Rundungsauflösung und Bevels ab. Der Generator
 prüft keine Preset-Namen.
 
-Materialien werden noch nicht erzeugt. Alle Rich-Meshobjekte besitzen jedoch
-bereits die Custom Property `blender_tool_material_role` mit genau einer der
-semantischen Rollen `METAL_PRIMARY`, `METAL_DECORATIVE`, `GLASS` oder
-`LIGHT_SOURCE`. Damit kann ein späteres gemeinsames Materialsystem die Teile
-ohne Abhängigkeit von UI oder Objektnamen zuordnen.
+## Gemeinsames Materialsystem
+
+Alle drei Lampengeneratoren verwenden dieselbe technische Materialpipeline.
+Generatoren kennzeichnen ihre Komponenten ausschließlich über die Custom
+Property `blender_tool_material_role`. Die Zuweisung ist dadurch unabhängig
+von UI, konkreten Objektnamen und Generatorimplementierung.
+
+Gemeinsame Rollen:
+
+- `METAL_PRIMARY`: primäre Mast-, Sockel- und Gehäuseflächen
+- `METAL_DECORATIVE`: Adapter, Zierringe, Kragen, Rahmen und Beschläge
+- `GLASS`: transparente oder trübe Abdeckungen
+- `LIGHT_SOURCE`: geometrische Leucht- und Diffusorflächen
+
+Materialprofile:
+
+| Lampentyp | Metall | Glas/Diffusor | Lichtwirkung |
+|---|---|---|---|
+| Classic | helles, leicht warmes Aluminium (`0.48, 0.50, 0.52`), Metallic `0.75`, Roughness `0.38` | milchiger moderner Diffusor | neutrales bis leicht warmes LED-Licht |
+| Bad | dunkleres, stumpfes Silber (`0.32, 0.34, 0.35`), Metallic `0.55`, Roughness `0.62` | trübe warme Glaskuppel | schwächeres warmes älteres Leuchtmittel |
+| Rich Primary | mattes Schwarzmetall (`0.018, 0.020, 0.024`), Metallic `0.78`, Roughness `0.48` | klares warm getöntes Glas | kräftiges warmes Licht |
+| Rich Decorative | minimal helleres Schwarzmetall (`0.030, 0.032, 0.037`), Metallic `0.82`, Roughness `0.42` | – | – |
+
+Jedes Profil definiert alle vier Rollen als unveränderliche Daten. Die Factory
+erzeugt nur tatsächlich verwendete Materialien und nutzt stabile Namen wie
+`BT_MAT_ClassicStreetLamp_MetalPrimary`. Erneutes Generate oder Regenerate
+aktualisiert diese Materialien, statt `.001`-Duplikate anzulegen.
+
+Die gemeinsamen Style-Werte wirken auch auf Materialien:
+
+- `base_saturation` skaliert die Farbsättigung des Profils.
+- `surface_roughness` wird kontrolliert mit der profiltypischen Rauheit
+  kombiniert.
+- `metallic_strength` skaliert die profiltypische Metallwirkung.
+- `wear_amount` wird bewusst nicht verwendet, solange Rost, Schmutz und
+  Verschleiß außerhalb des aktuellen Funktionsumfangs liegen.
+
+Metallrollen erhalten eine kontrollierte prozedurale Struktur aus **Texture
+Coordinate**, **Noise Texture**, **Map Range** und einem extrem schwachen
+**Bump**. Der Noise beeinflusst ausschließlich einen engen Roughness-Bereich;
+bei Rich ist er etwas stärker, bei Classic und Bad deutlich schwächer. Es gibt
+keine externen Texturen, keine Fleckenmasken und keine Silhouettenänderung.
+
+### Material Tuning
+
+Jeder Lampentyp besitzt getrennte Tuning-Werte. Änderungen eines Typs verändern
+keine Materialien der beiden anderen Profile. Alle Regler arbeiten relativ zum
+zentralen Profil und bleiben absichtlich eng begrenzt:
+
+| Regler | Bereich | Standard |
+|---|---:|---:|
+| Metall-Farbton | `-0.08 … +0.08` | `0.0` |
+| Metall-Helligkeit | `0.75 … 1.25` | `1.0` |
+| Roughness Offset | `-0.20 … +0.20` | `0.0` |
+| Metallic Offset | `-0.20 … +0.20` | `0.0` |
+| Oberflächenstruktur-Stärke | `0 … 1` | `1.0` |
+| Glas-Roughness | `-0.20 … +0.20` | `0.0` |
+| Glas-Transmission | `-0.20 … +0.20` | `0.0` |
+| Lichtfarbe (Tint je Kanal) | `0.75 … 1.0` | Weiß/neutral |
+| Emissionsstärke (Faktor) | `0.50 … 1.50` | `1.0` |
+
+**Apply Material Tuning** aktualisiert die stabil benannten Materialdatablocks
+vorhandener Lampen, ohne Objekte, Vertices oder Faces zu ersetzen. Generate und
+Regenerate verwenden automatisch die aktuellen Werte. **Reset Material
+Defaults** setzt die neutralen Offsets zurück und wendet sie auf bestehende
+Lampen desselben Typs an. Die globale Objektlöschung lässt verwaltete
+Materialien zur duplikatfreien Wiederverwendung im Blend-Dokument bestehen.
+
+![Classic Street Lamp – Silbermaterial V2](docs/classic_street_lamp_materials_v2.png)
+
+![Bad Street Lamp – stumpfes Silbermaterial V2](docs/bad_street_lamp_materials_v2.png)
+
+![Rich Street Lamp – mattes Schwarzmaterial V2](docs/rich_street_lamp_materials_v2.png)
+
+![Materialvergleich aller Straßenlaternen V2](docs/street_lamp_material_comparison_v2.png)
+
+Das finale Material-Feintuning und die Zielshader werden später in Unreal
+Engine aufgebaut. Die Blender-Materialien dienen als kontrollierte visuelle
+Basis und semantische Vorbereitung, nicht als Unreal-Materialimplementierung.
 
 ## Architektur und Tests
 
@@ -268,14 +344,32 @@ ohne Abhängigkeit von UI oder Objektnamen zuordnen.
   Ovalgehäuse und Kuppel-Loft.
 - `generators/rich_street_lamp_generator.py`: Rich-Geometrie, zentrale
   Style-Auflösung und semantische Materialrollen.
+- `materials/material_roles.py`: stabile semantische Rollen und Custom
+  Properties.
+- `materials/material_profiles.py`: unveränderliche Profile für Classic, Bad
+  und Rich.
+- `materials/material_factory.py`: gemeinsame Principled-BSDF-Erzeugung und
+  Style-Übersetzung.
+- `materials/material_assignment.py`: generatorunabhängige Zuweisung anhand
+  der Rollen.
+- `materials/material_tuning.py`: validierter unveränderlicher Tuning-Snapshot
+  und zentrale Wertebereiche.
+- `properties/material_tuning_properties.py`: getrennte Blender-Speicherwerte
+  für Classic, Bad und Rich.
 - `properties/`: getrennte validierte Maß-Snapshots aller drei Lampentypen.
-- `operators/`: getrennte Generate/Regenerate-Pfade.
-- `ui/`: typabhängige Maße und gemeinsame Style-Einstellungen.
+- `operators/`: getrennte Generate/Regenerate-Pfade sowie Apply/Reset für
+  Material-Tuning.
+- `ui/`: typabhängige Maße, gemeinsame Style-Einstellungen und einklappbares
+  Material-Tuning.
 
 Der Headless-Test prüft Standardwerte, alle drei Generatoren und Presets,
 Custom-Maße, Regenerate-Isolation, globale Löschung, Identitätstransformationen,
-gleichzeitige Koexistenz, semantische Rich-Materialrollen, Z-Grenzen, offene
-Kanten, degenerierte Flächen, doppelte Vertices, Normalen und positives Volumen:
+gleichzeitige Koexistenz, Materialrollen aller Generatoren, Profiltrennung,
+Node-Aufbau, erlaubte prozedurale Struktur, Transparenz, Emission,
+Style-Aktualisierung, Apply ohne Geometrieänderung, exakten Reset,
+Profilisolation und Materialwiederverwendung,
+Z-Grenzen, offene Kanten, degenerierte Flächen, doppelte Vertices, Normalen und
+positives Volumen:
 
 ```powershell
 blender --background --factory-startup --python tests/blender_smoke_test.py
@@ -283,12 +377,12 @@ blender --background --factory-startup --python tests/blender_smoke_test.py
 
 ## Aktuelle Einschränkungen
 
-- Ausschließlich Geometrie; keine Materialien, Farben, Emission oder Texturen.
-- Die Glaskuppel ist geometrisch getrennt, besitzt aber noch kein transparentes
-  Material.
-- Die Rich-Laterne besitzt getrennte Glas- und Lichtquellen-Meshes sowie
-  Materialrollen, aber noch keine tatsächlichen Materialien oder Emission.
-- Kein Export, keine Collision und keine LODs.
+- Keine externen Texturen, UV-gesteuerten Details oder Normal Maps; lediglich
+  eine subtile interne Roughness-Variation mit extrem schwachem Bump.
+- Kein Rost, Schmutz, Verschleiß oder Flackern.
+- Die Bad Street Lamp besitzt kein separates Glühbirnen-Mesh; ihre warme
+  Lichtwirkung wird derzeit über die trübe Glaskuppel dargestellt.
+- Kein FBX- oder Unreal-Export, keine Unreal-Materialien, Collision oder LODs.
 - Einzelne Bauteile überlappen kontrolliert an ihren Verbindungen und sind
   nicht zu einem einzigen Mesh verschmolzen.
 - Extreme, untereinander unplausible Maßkombinationen werden beim Erzeugen mit

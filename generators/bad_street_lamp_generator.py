@@ -8,6 +8,7 @@ import bpy
 from mathutils import Vector
 
 from .base_generator import BaseGenerator
+from ..materials.material_roles import MaterialRole, set_material_role
 from ..properties.bad_street_lamp_properties import (
     BadStreetLampDimensions,
     get_bad_street_lamp_dimensions,
@@ -485,6 +486,7 @@ class BadStreetLampGenerator(BaseGenerator):
         builder,
         collection,
         root,
+        material_role,
         smooth=False,
     ):
         if not builder.vertices or not builder.faces:
@@ -513,6 +515,7 @@ class BadStreetLampGenerator(BaseGenerator):
             collection.objects.link(obj)
             obj.parent = root
             obj["blender_tool_component"] = name
+            set_material_role(obj, material_role)
             self.tag_generated_object(obj)
             return obj
         except Exception:
@@ -717,6 +720,7 @@ class BadStreetLampGenerator(BaseGenerator):
                 base_builder,
                 collection,
                 root,
+                MaterialRole.METAL_PRIMARY,
             )
             created_objects.append(base)
             self._add_bevel(base, resolved, 0.42)
@@ -732,6 +736,7 @@ class BadStreetLampGenerator(BaseGenerator):
                 pole_builder,
                 collection,
                 root,
+                MaterialRole.METAL_PRIMARY,
                 smooth=True,
             )
             created_objects.append(pole)
@@ -760,6 +765,7 @@ class BadStreetLampGenerator(BaseGenerator):
                     collar_builder,
                     collection,
                     root,
+                    MaterialRole.METAL_DECORATIVE,
                     smooth=True,
                 )
                 created_objects.append(collar)
@@ -797,6 +803,7 @@ class BadStreetLampGenerator(BaseGenerator):
                 housing_builder,
                 collection,
                 root,
+                MaterialRole.METAL_PRIMARY,
                 smooth=True,
             )
             created_objects.append(housing)
@@ -816,6 +823,7 @@ class BadStreetLampGenerator(BaseGenerator):
                     rim_builder,
                     collection,
                     root,
+                    MaterialRole.METAL_DECORATIVE,
                     smooth=True,
                 )
                 created_objects.append(rim)
@@ -831,6 +839,7 @@ class BadStreetLampGenerator(BaseGenerator):
                 dome_builder,
                 collection,
                 root,
+                MaterialRole.GLASS,
                 smooth=True,
             )
             created_objects.append(dome)
@@ -838,6 +847,7 @@ class BadStreetLampGenerator(BaseGenerator):
             root["blender_tool_part_count"] = len(created_objects) - 1
             root["blender_tool_style_detail_tier"] = resolved.detail_tier
             root["blender_tool_curve_segments"] = resolved.curve_segments
+            self.assign_materials(context, created_objects, style)
             return root
         except Exception:
             remove_objects(created_objects)

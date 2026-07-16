@@ -1,5 +1,7 @@
 """Blender properties and preset callbacks for BlenderTool styles."""
 
+from types import MappingProxyType
+
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty
 
@@ -17,6 +19,7 @@ from .classic_street_lamp_properties import (
     BlenderToolClassicStreetLampProperties,
 )
 from .rich_street_lamp_properties import BlenderToolRichStreetLampProperties
+from .material_tuning_properties import BlenderToolMaterialTuningProperties
 
 
 _PRESET_UPDATE_GUARD = "_blendertool_applying_style_preset"
@@ -45,6 +48,13 @@ _LAMP_ASSET_TYPE_ITEMS = (
         "Rich Street Lamp",
         "Zeigt Maße und Aktionen der dekorativen Rich Street Lamp",
     ),
+)
+LAMP_ASSET_TYPE_TO_PROFILE_IDENTIFIER = MappingProxyType(
+    {
+        CLASSIC_STREET_LAMP_ASSET_TYPE: "classic_street_lamp",
+        BAD_STREET_LAMP_ASSET_TYPE: "bad_street_lamp",
+        RICH_STREET_LAMP_ASSET_TYPE: "rich_street_lamp",
+    }
 )
 
 
@@ -227,6 +237,11 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
     )
     bad_street_lamp: PointerProperty(type=BlenderToolBadStreetLampProperties)
     rich_street_lamp: PointerProperty(type=BlenderToolRichStreetLampProperties)
+    classic_material_tuning: PointerProperty(
+        type=BlenderToolMaterialTuningProperties
+    )
+    bad_material_tuning: PointerProperty(type=BlenderToolMaterialTuningProperties)
+    rich_material_tuning: PointerProperty(type=BlenderToolMaterialTuningProperties)
 
 
 _CLASSES = (
@@ -234,6 +249,7 @@ _CLASSES = (
     BlenderToolClassicStreetLampProperties,
     BlenderToolBadStreetLampProperties,
     BlenderToolRichStreetLampProperties,
+    BlenderToolMaterialTuningProperties,
     BlenderToolProperties,
 )
 
@@ -253,6 +269,20 @@ def get_tool_properties(context):
 def get_style_property_group(context):
     """Return the editable Blender style properties for UI and operators."""
     return get_tool_properties(context).style
+
+
+def get_profile_identifier_for_asset_type(asset_type):
+    """Translate a UI asset selection into its stable material profile ID."""
+    try:
+        return LAMP_ASSET_TYPE_TO_PROFILE_IDENTIFIER[asset_type]
+    except KeyError as exc:
+        raise ValueError(f"Unknown lamp asset type: {asset_type}") from exc
+
+
+def get_selected_profile_identifier(context):
+    """Return the profile identifier selected in the lamp UI."""
+    settings = get_tool_properties(context)
+    return get_profile_identifier_for_asset_type(settings.lamp_asset_type)
 
 
 def register():

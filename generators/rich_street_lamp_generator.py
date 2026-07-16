@@ -8,6 +8,11 @@ import bpy
 from mathutils import Vector
 
 from .base_generator import BaseGenerator
+from ..materials.material_roles import (
+    MATERIAL_ROLE_PROPERTY,
+    MATERIAL_ROLES,
+    set_material_role,
+)
 from ..properties.rich_street_lamp_properties import (
     RichStreetLampDimensions,
     get_rich_street_lamp_dimensions,
@@ -19,10 +24,6 @@ from ..utils.collection_utils import remove_objects
 RICH_STREET_LAMP_GENERATOR_ID = "rich_street_lamp"
 RICH_STREET_LAMP_ROOT_NAME = "SM_RichStreetLamp_Root"
 RICH_STREET_LAMP_BEVEL_NAME = "BlenderTool_RichStreetLamp_Bevel"
-MATERIAL_ROLE_PROPERTY = "blender_tool_material_role"
-MATERIAL_ROLES = frozenset(
-    {"METAL_PRIMARY", "METAL_DECORATIVE", "GLASS", "LIGHT_SOURCE"}
-)
 
 
 @dataclass(frozen=True)
@@ -409,7 +410,7 @@ class RichStreetLampGenerator(BaseGenerator):
             collection.objects.link(obj)
             obj.parent = root
             obj["blender_tool_component"] = name
-            obj[MATERIAL_ROLE_PROPERTY] = material_role
+            set_material_role(obj, material_role)
             self.tag_generated_object(obj)
             return obj
         except Exception:
@@ -990,6 +991,7 @@ class RichStreetLampGenerator(BaseGenerator):
             root["blender_tool_curve_segments"] = resolved.curve_segments
             root["blender_tool_base_steps"] = resolved.base_steps
             root["blender_tool_detail_ring_count"] = resolved.detail_ring_count
+            self.assign_materials(context, created_objects, style)
             return root
         except Exception:
             remove_objects(created_objects)

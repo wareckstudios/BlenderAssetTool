@@ -2,11 +2,16 @@
 
 import bpy
 
+from ..materials.material_profiles import get_material_profile
+from ..properties.material_tuning_properties import (
+    get_material_tuning_property_group,
+)
 from ..properties.tool_properties import (
     BAD_STREET_LAMP_ASSET_TYPE,
     CLASSIC_STREET_LAMP_ASSET_TYPE,
     RICH_STREET_LAMP_ASSET_TYPE,
     SCENE_PROPERTY_NAME,
+    get_profile_identifier_for_asset_type,
 )
 
 
@@ -207,5 +212,68 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
         )
         actions.operator(
             "blendertool.regenerate_rich_street_lamp",
+            icon="FILE_REFRESH",
+        )
+
+
+class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
+    """Display constrained material controls for the selected lamp profile."""
+
+    bl_idname = "BLENDERTOOL_PT_material_tuning"
+    bl_label = "Material Tuning"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "BlenderTool"
+    bl_parent_id = "BLENDERTOOL_PT_main_panel"
+    bl_order = 2
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        scene = getattr(context, "scene", None)
+        settings = getattr(scene, SCENE_PROPERTY_NAME, None)
+        if settings is None:
+            layout.label(text="Material-Einstellungen nicht verfügbar", icon="ERROR")
+            return
+
+        try:
+            profile_identifier = get_profile_identifier_for_asset_type(
+                settings.lamp_asset_type
+            )
+            profile = get_material_profile(profile_identifier)
+            tuning = get_material_tuning_property_group(
+                context,
+                profile_identifier,
+            )
+        except (RuntimeError, ValueError) as exc:
+            layout.label(text=str(exc), icon="ERROR")
+            return
+
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        layout.label(text=profile.label, icon="MATERIAL")
+
+        metal_box = layout.box()
+        metal_box.label(text="Metall")
+        metal_box.prop(tuning, "metal_hue_shift")
+        metal_box.prop(tuning, "metal_brightness")
+        metal_box.prop(tuning, "roughness_offset")
+        metal_box.prop(tuning, "metallic_offset")
+        metal_box.prop(tuning, "surface_structure_strength")
+
+        glass_box = layout.box()
+        glass_box.label(text="Glas und Licht")
+        glass_box.prop(tuning, "glass_roughness_offset")
+        glass_box.prop(tuning, "glass_transmission_offset")
+        glass_box.prop(tuning, "light_color")
+        glass_box.prop(tuning, "emission_strength_scale")
+
+        actions = layout.column(align=True)
+        actions.operator(
+            "blendertool.apply_material_tuning",
+            icon="CHECKMARK",
+        )
+        actions.operator(
+            "blendertool.reset_material_defaults",
             icon="FILE_REFRESH",
         )
