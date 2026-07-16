@@ -160,8 +160,8 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
         size_box.prop(dimensions, "head_length")
         size_box.prop(dimensions, "head_width")
         size_box.prop(dimensions, "head_height")
-        size_box.prop(dimensions, "light_panel_length")
-        size_box.prop(dimensions, "light_panel_width")
+        size_box.prop(dimensions, "glass_dome_length")
+        size_box.prop(dimensions, "glass_dome_height")
         size_box.prop(dimensions, "pole_sides")
 
         actions = layout.column(align=True)
@@ -173,4 +173,3 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
             "blendertool.regenerate_bad_street_lamp",
             icon="FILE_REFRESH",
         )
-

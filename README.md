@@ -1,193 +1,193 @@
 # BlenderTool
 
 BlenderTool ist ein modular erweiterbares Blender-Add-on für prozedurale
-3D-Assets. Der aktuelle Stand enthält ein gemeinsames Style-System sowie zwei
+3D-Assets. Version 0.6 enthält das gemeinsame Style-System sowie zwei klar
 getrennte Straßenlaternen-Generatoren: `ClassicStreetLampGenerator` und
 `BadStreetLampGenerator`. Materialien, Texturen und Exportfunktionen sind
 bewusst noch nicht enthalten.
 
-## Voraussetzungen
+## Voraussetzungen und Installation
 
 - Getestet mit Blender 4.5.1 LTS
 - Blender 3.6 oder neuer laut Add-on-Metadaten
 - Keine externen Python-Abhängigkeiten
 
-## Installation
-
-1. Den Projektordner als `BlenderTool.zip` packen. Im Archiv muss der Ordner
-   `BlenderTool` liegen, dessen oberste Ebene `__init__.py`, `generators/`,
-   `operators/`, `properties/`, `styles/`, `ui/` und `utils/` enthält.
-2. In Blender **Edit > Preferences > Add-ons** öffnen.
-3. **Install from Disk...** wählen und `BlenderTool.zip` auswählen.
-4. Das Add-on **BlenderTool** aktivieren.
-
-Für eine Entwicklungsinstallation kann der Projektordner alternativ direkt in
-Blenders Add-on-Verzeichnis kopiert werden.
+Zur Installation den Projektordner als `BlenderTool.zip` packen. Im Archiv
+muss der Ordner `BlenderTool` liegen, dessen oberste Ebene `__init__.py`,
+`generators/`, `operators/`, `properties/`, `styles/`, `ui/` und `utils/`
+enthält. Danach in Blender unter **Edit > Preferences > Add-ons > Install from
+Disk...** auswählen und aktivieren.
 
 ## Verwendung
 
 1. Im 3D-Viewport mit `N` die Sidebar öffnen und **BlenderTool** wählen.
-2. Unter **Style Settings** ein Preset wählen oder einzelne Style-Werte ändern.
-3. Unter **Lamp Generator** bei **Asset Type** zwischen **Classic Street Lamp**
-   und **Bad Street Lamp** wählen.
-4. Die eingeblendeten Maße des gewählten Typs einstellen.
-5. **Generate ...** erzeugt ein weiteres Asset am Weltursprung.
-6. **Regenerate ...** ersetzt ausschließlich Assets desselben Lampentyps.
-7. **Erzeugte Assets löschen** entfernt alle von BlenderTool verwalteten
-   Objekte aus `BlenderTool_Generated`.
+2. Unter **Style Settings** ein Preset wählen oder Style-Werte anpassen.
+3. Unter **Lamp Generator** zwischen **Classic Street Lamp** und **Bad Street
+   Lamp** wählen.
+4. Die typabhängigen Maße einstellen und das Asset erzeugen.
+5. **Regenerate ...** ersetzt nur Assets derselben Generator-ID.
+6. **Erzeugte Assets löschen** entfernt alle verwalteten Objekte aus
+   `BlenderTool_Generated`.
 
-Classic und Bad Street Lamp verwenden getrennte Generator-IDs und dürfen
-gleichzeitig in derselben Szene existieren.
+Classic und Bad Street Lamp können gleichzeitig in derselben Szene existieren.
 
 ## Gemeinsames Style-System
 
-Verfügbare Presets:
+- **Grounded Stylized**: ausgewogene reale Proportionen, kontrollierte
+  Rundungen und mittlerer Detailgrad.
+- **More Realistic**: feinere Profile, höhere Segmentdichte und zusätzliche
+  konstruktive Details.
+- **More Simplified**: reduzierte Profil- und Rundungsauflösung, weniger
+  Einzelteile und stärker betonte Hauptformen.
 
-- **Grounded Stylized**: ausgewogene, weitgehend reale Proportionen, moderate
-  Details und kontrollierte Rundungen.
-- **More Realistic**: höhere Detail- und Polygondichte, schlankere Proportionen
-  und zurückhaltende Formüberzeichnung.
-- **More Simplified**: reduzierte Geometrie, kräftigere Hauptformen und eine
-  klarere Silhouette.
-
-Die gemeinsamen Werte steuern Detailgrad, Proportionen, Formüberzeichnung,
-Bevels, Geometrieglätte, Polygondichte, Kantenschärfe sowie zukünftige Farb-,
-Rauheits-, Metall- und Verschleißfaktoren. Nach einer manuellen Änderung bleibt
-das gewählte Preset sichtbar und wird als verändert markiert. **Reset Preset**
-stellt dessen zentral definierte Werte wieder her.
-
-Generatoren erhalten eine validierte, unveränderliche `StyleConfig`-Momentaufnahme
-und sind dadurch nicht von der UI-Struktur abhängig. Keiner der beiden
-Generatoren prüft Preset-Namen.
+Generatoren erhalten eine validierte, unveränderliche `StyleConfig`-Momentaufnahme.
+Die Generatoren prüfen keine Preset-Namen; sämtliche Varianten entstehen aus
+den zentralen Style-Werten.
 
 ## ClassicStreetLampGenerator
 
-Der bisherige Generator trägt nun vollständig die Identität **Classic Street
-Lamp**. Seine Geometrie und Style-Auswertung sind unverändert: niedriger
-Standfuß, gerader verjüngter Pfahl, kompakter Adapter, horizontaler
-Leuchtenkopf und eingelassenes LED-Feld. Alle Teile liegen unter
-`SM_ClassicStreetLamp_Root`; die Generator-ID lautet `classic_street_lamp`.
+Die Classic Street Lamp stellt eine moderne, gepflegte und hochwertigere
+Serienleuchte dar. Ihr Kopf wird nicht mehr als einfacher Vierpunkt-Quader
+aufgebaut, sondern als konturiertes Gehäuse mit gekröntem Querschnitt:
+
+- kräftiger hinterer Gehäusebereich am Mastanschluss
+- sichtbare Verjüngung und Abflachung zur Vorderkante
+- gerundete Schulter-, Seiten- und Unterkanten
+- leicht abfallende Oberseite
+- ausgeformte Unterseite
+- eingelassenes LED-Modul mit schmaler Einfassung
+- kontrollierter Adapter zwischen Mast und Gehäuse
+- dezente Gehäusefuge nur bei hohem Detailgrad
+
+Der Pfahl besitzt abgeleitete, weich übergehende Verstärkungszonen unten und
+vor dem Lampenkopf. Dafür wurden keine zusätzlichen UI-Parameter eingeführt:
+Höhen und Übergangslängen werden aus Gesamthöhe, Kopfmaß und Style berechnet.
+Der breitere und höhere Sockel besitzt in jedem Preset mindestens zwei klar
+erkennbare moderne Formstufen.
 
 Standardmaße:
 
 | Maß | Standardwert |
 |---|---:|
-| Gesamthöhe | 5,50 m |
-| Pfahldicke unten | 0,16 m |
-| Pfahldicke oben | 0,12 m |
-| Standfußbreite | 0,34 m |
-| Standfußhöhe | 0,22 m |
-| Kopflänge | 1,05 m |
-| Kopfbreite | 0,30 m |
-| Kopfhöhe | 0,16 m |
-| Kopfauskragung | 0,88 m |
-| LED-Panel-Länge | 0,72 m |
-| LED-Panel-Breite | 0,18 m |
-| Pfahlseiten | 16 |
+| Gesamthöhe | 5,80 m |
+| Pfahldicke unten | 0,20 m |
+| Pfahldicke oben | 0,14 m |
+| Standfußbreite | 0,46 m |
+| Standfußhöhe | 0,32 m |
+| Kopflänge | 1,15 m |
+| Kopfbreite | 0,36 m |
+| Kopfhöhe | 0,21 m |
+| Kopfauskragung | 0,98 m |
+| LED-Panel-Länge | 0,80 m |
+| LED-Panel-Breite | 0,22 m |
+| Pfahlseiten | 18 |
 
 Preset-Unterschiede bei Standardmaßen:
 
 | Preset | Aufbau | Objekte inkl. Root | Vertices |
 |---|---|---:|---:|
-| Grounded Stylized | moderater Adapter, eingefasstes LED-Feld, mittleres Kopfprofil | 6 | 252 |
-| More Realistic | detaillierter Adapter, separates LED-Gehäuse, Kopfnaht und Befestiger | 9 | 431 |
-| More Simplified | Adapter im Pfahl, flaches LED-Feld und reduziertes Kopfprofil | 5 | 134 |
+| Grounded Stylized | konturierter Kopf, moderater Adapter und eingefasstes LED-Modul | 6 | 454 |
+| More Realistic | feinster Kopf, detaillierter Adapter, separates LED-Gehäuse, Fuge und Befestiger | 9 | 677 |
+| More Simplified | gleiche moderne Grundform, integrierter Adapter und einfache LED-Einfassung | 5 | 302 |
+
+Von links nach rechts: Grounded Stylized, More Realistic, More Simplified.
 
 ![Classic Street Lamp – drei Style-Presets](docs/classic_street_lamp_presets.png)
 
 ![Classic Street Lamp – Kopfvergleich](docs/classic_street_lamp_heads.png)
 
-Die Übersetzung liegt zentral in `resolve_classic_street_lamp_style()`:
-
-- `detail_level` wählt Konstruktionstiefe, Adapter, LED-Einfassung und Details.
-- `proportion_realism` steuert Pfahlschlankheit, Verjüngung und Kopfmaßstab.
-- `shape_exaggeration` beeinflusst Standfuß, Kopf und Unterseite.
-- `geometry_smoothness` und `polygon_density` bestimmen Profil- und
-  Rundungsauflösung sowie Pfahlseiten.
-- `bevel_width`, `bevel_segments` und `edge_sharpness` steuern die
-  maßstabsbezogene Kantenbehandlung.
+Die zentrale Übersetzung in `resolve_classic_street_lamp_style()` steuert
+unter anderem Kopfverjüngung, hinteres Gehäusevolumen, Unterseitenform,
+Profilstationen, Pfahlverstärkungen, Adaptertiefe, LED-Einfassung und Bevels.
 
 ## BadStreetLampGenerator
 
-Die **Bad Street Lamp** orientiert sich an einer einfachen älteren kommunalen
-Schwanenhals-Laterne: kleiner Standfuß, langer schmaler Pfahl, weicher gebogener
-oberer Bereich und ein direkt angesetzter länglicher Leuchtenkopf ohne
-dekorativen Arm. Sie bleibt intakt und spielgeeignet; das preisgünstige
-Erscheinungsbild entsteht in diesem Schritt ausschließlich durch die reduzierte
-Konstruktion. Alle Teile liegen unter `SM_BadStreetLamp_Root`; die Generator-ID
-lautet `bad_street_lamp`.
+Die Bad Street Lamp bleibt ein einfacher gebogener Kommunalmast, verwendet
+aber keinen modernen rechteckigen LED-Kopf mehr. Der neue Kopf erinnert an eine
+ältere Leuchte mit austauschbarem Leuchtmittel:
+
+- funktionales ovales Metallgehäuse
+- getrennte, deutlich sichtbare ovale Glaskuppel
+- einfacher Anschluss an den gebogenen Mast
+- optionaler Anschlusskragen ab mittlerem Detailgrad
+- separater Metallrand nur bei hohem Detailgrad
+- keine moderne eingelassene LED-Fläche
+
+Neue Parameter:
+
+- `glass_dome_length`: Länge der ovalen Glaskuppel
+- `glass_dome_height`: sichtbare Tiefe der Kuppel
+
+Entfernte Bad-Lamp-Parameter:
+
+- `light_panel_length`
+- `light_panel_width`
+
+Classic behält seine LED-Panel-Parameter unverändert.
 
 Standardmaße:
 
 | Maß | Standardwert |
 |---|---:|
 | Gesamthöhe | 5,20 m |
-| Pfahldicke unten | 0,14 m |
-| Pfahldicke oben | 0,10 m |
-| Standfußbreite | 0,28 m |
-| Standfußhöhe | 0,16 m |
-| Gerade Pfahlhöhe | 4,35 m |
-| Kurvenradius | 0,55 m |
-| Horizontale Auskragung | 0,68 m |
-| Kopflänge | 0,78 m |
-| Kopfbreite | 0,22 m |
-| Kopfhöhe | 0,12 m |
-| LED-Panel-Länge | 0,55 m |
-| LED-Panel-Breite | 0,13 m |
-| Pfahlseiten | 14 |
+| Pfahldicke unten | 0,145 m |
+| Pfahldicke oben | 0,105 m |
+| Standfußbreite | 0,26 m |
+| Standfußhöhe | 0,14 m |
+| Gerade Pfahlhöhe | 4,30 m |
+| Kurvenradius | 0,52 m |
+| Horizontale Auskragung | 0,58 m |
+| Kopflänge | 0,62 m |
+| Kopfbreite | 0,34 m |
+| Kopfhöhe | 0,20 m |
+| Glaskuppel-Länge | 0,44 m |
+| Glaskuppel-Höhe | 0,11 m |
+| Pfahlseiten | 12 |
 
-Mindestens erzeugte Komponenten:
+Erzeugte Kernkomponenten:
 
 - `SM_BadStreetLamp_Root`
 - `SM_BadStreetLamp_Base`
 - `SM_BadStreetLamp_Pole`
-- `SM_BadStreetLamp_Head`
-- `SM_BadStreetLamp_LightPanel`
+- `SM_BadStreetLamp_HeadHousing`
+- `SM_BadStreetLamp_GlassDome`
+- optional `SM_BadStreetLamp_HeadCollar`
+- optional `SM_BadStreetLamp_HeadRim`
 
 Preset-Unterschiede bei Standardmaßen:
 
 | Preset | Aufbau | Objekte inkl. Root | Vertices | Kurvensegmente |
 |---|---|---:|---:|---:|
-| Grounded Stylized | ausgewogene Maße, sauberer Bogen, Kopfkragen und integrierte LED-Einfassung | 6 | 412 | 14 |
-| More Realistic | schlankerer Pfahl, weicherer Bogen, detaillierter Kopf und separates LED-Gehäuse | 7 | 594 | 19 |
-| More Simplified | kräftigerer Pfahl, einfacher Fuß, kein Kragen und flaches LED-Panel | 5 | 210 | 9 |
+| Grounded Stylized | ausgewogenes Ovalgehäuse, klare Kuppel, integrierter Rand und Kragen | 6 | 678 | 14 |
+| More Realistic | feinste Kuppel, detaillierter Übergang und separater Metallrand | 7 | 1007 | 19 |
+| More Simplified | gröbere Rundungen, kein Kragen/Rand und weniger Profilstationen | 5 | 328 | 9 |
 
 Von links nach rechts: Grounded Stylized, More Realistic, More Simplified.
 
 ![Bad Street Lamp – drei Style-Presets](docs/bad_street_lamp_presets.png)
 
-Die Übersetzung liegt zentral in `resolve_bad_street_lamp_style()`:
+![Bad Street Lamp – Kopf- und Glaskuppelvergleich](docs/bad_street_lamp_heads.png)
 
-- `detail_level` bildet drei Konstruktionsstufen und steuert Standfußprofil,
-  Kopfkragen, LED-Einfassung und separates LED-Gehäuse.
-- `proportion_realism` macht den Pfahl schlanker und hält Kopf sowie
-  Auskragung näher an realen Proportionen.
-- `shape_exaggeration` verstärkt dezent Standfuß, Kurve, Auskragung und Kopf.
-- `geometry_smoothness` erhöht Kurven-, Kopfprofil- und Rundungsauflösung.
-- `polygon_density` skaliert Pfahlseiten und runde Profile.
-- `bevel_width` wird relativ zur Gesamthöhe und kleinsten Bauteilstärke
-  begrenzt; `bevel_segments` bestimmt die Auflösung.
-- `edge_sharpness` steuert das Bevel-Profil und damit die Kantenwirkung.
+`resolve_bad_street_lamp_style()` steuert Kuppel- und Gehäusevolumen,
+Loft-Auflösung, Kurvensegmente, Anschlusskragen, Metallrand, Pfahlstärke und
+Bevels ausschließlich aus den gemeinsamen Style-Werten.
 
-## Architektur
+## Architektur und Tests
 
 - `generators/base_generator.py`: gemeinsame Collection-, Style- und
   Kennzeichnungsbasis.
-- `generators/classic_street_lamp_generator.py`: Classic-Geometrie und zentrale
+- `generators/classic_street_lamp_generator.py`: Classic-Geometrie und
   Style-Auflösung.
-- `generators/bad_street_lamp_generator.py`: Bad-Geometrie, Kurven-Sweep und
-  zentrale Style-Auflösung.
-- `properties/`: getrennte, validierte Maß-Snapshots beider Lampentypen sowie
-  gemeinsame Tool- und Style-Einstellungen.
-- `operators/`: getrennte Generate/Regenerate-Operatoren mit isolierten
-  Generator-IDs.
-- `ui/`: Style-Bereich und typabhängige Lampenoberfläche.
-- `utils/`: Collection- und Löschinfrastruktur.
+- `generators/bad_street_lamp_generator.py`: Bad-Geometrie, Kurven-Sweep,
+  Ovalgehäuse und Kuppel-Loft.
+- `properties/`: getrennte validierte Maß-Snapshots beider Lampentypen.
+- `operators/`: getrennte Generate/Regenerate-Pfade.
+- `ui/`: typabhängige Maße und gemeinsame Style-Einstellungen.
 
-## Headless-Test
-
-Der reproduzierbare Smoke-Test prüft beide Generatoren, alle Presets,
-Mesh-Topologie, Regenerate-Isolation, eigene Maße und die globale Löschfunktion:
+Der Headless-Test prüft Standardwerte, beide Generatoren und Presets,
+Custom-Maße, Regenerate-Isolation, globale Löschung, Identitätstransformationen,
+Z-Grenzen, offene Kanten, degenerierte Flächen, doppelte Vertices, Normalen und
+positives Volumen:
 
 ```powershell
 blender --background --factory-startup --python tests/blender_smoke_test.py
@@ -196,10 +196,11 @@ blender --background --factory-startup --python tests/blender_smoke_test.py
 ## Aktuelle Einschränkungen
 
 - Ausschließlich Geometrie; keine Materialien, Farben, Emission oder Texturen.
+- Die Glaskuppel ist geometrisch getrennt, besitzt aber noch kein transparentes
+  Material.
 - Kein Export, keine Collision und keine LODs.
-- Das LED-Panel ist nur als Geometrie erkennbar.
-- Alters-, Schmutz- oder Viertelcharakter wird ohne Materialsystem nicht
-  dargestellt; die Bad Street Lamp ist bewusst nicht beschädigt.
+- Einzelne Bauteile überlappen kontrolliert an ihren Verbindungen und sind
+  nicht zu einem einzigen Mesh verschmolzen.
 - Extreme, untereinander unplausible Maßkombinationen werden beim Erzeugen mit
   einer Fehlermeldung abgewiesen.
 

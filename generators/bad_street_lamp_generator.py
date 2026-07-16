@@ -1,4 +1,4 @@
-"""Procedural geometry for a simple curved municipal street lamp."""
+"""Procedural geometry for a simple older curved municipal street lamp."""
 
 from dataclasses import dataclass
 import math
@@ -38,34 +38,34 @@ class ResolvedBadStreetLampStyle:
     head_length: float
     head_width: float
     head_height: float
-    head_profile_sections: int
-    head_width_taper: float
-    head_tip_taper: float
-    head_top_drop: float
-    head_underbody_drop: float
-    panel_length: float
-    panel_width: float
-    panel_bezel_width: float
-    panel_housing_depth: float
-    panel_inset_depth: float
+    housing_profile_sections: int
+    housing_radial_segments: int
+    housing_top_drop: float
+    glass_dome_length: float
+    glass_dome_width: float
+    glass_dome_height: float
+    dome_profile_sections: int
+    dome_radial_segments: int
+    rim_width: float
+    rim_height: float
     include_head_collar: bool
-    panel_has_bezel: bool
-    separate_light_housing: bool
+    rim_in_housing: bool
+    separate_head_rim: bool
     bevel_width: float
     bevel_segments: int
     bevel_profile: float
 
 
 def resolve_bad_street_lamp_style(style, dimensions):
-    """Translate the shared style snapshot into bad-lamp construction.
+    """Translate shared style values into the older lamp construction.
 
-    ``detail_level`` selects the base/head construction tier and optional
-    collar or separate LED housing. ``proportion_realism`` controls pole
-    slenderness and restrains head scale. ``shape_exaggeration`` emphasizes
-    the base, overhang, curve and head silhouette. ``geometry_smoothness``
-    and ``polygon_density`` control curve, pole and profile resolution.
-    Bevel width/segments and edge sharpness define scale-aware edge treatment.
-    Preset identifiers are deliberately never inspected.
+    ``detail_level`` selects base complexity, connector and dome rim.
+    ``proportion_realism`` keeps pole and housing close to plausible utility
+    proportions. ``shape_exaggeration`` emphasizes the inexpensive rounded
+    housing and glass dome. ``geometry_smoothness`` and ``polygon_density``
+    control the pole curve and all oval loft resolutions. Bevel values and
+    ``edge_sharpness`` define scale-aware hard-edge treatment. Preset names
+    are deliberately never inspected.
     """
     if not isinstance(style, StyleConfig):
         raise TypeError("style must be an immutable StyleConfig snapshot.")
@@ -85,20 +85,21 @@ def resolve_bad_street_lamp_style(style, dimensions):
     realism_delta = 0.85 - style.proportion_realism
     pole_scale = 1.0 + realism_delta * 0.26 + stylization * 0.08
     pole_top_scale = pole_scale * (1.0 + realism_delta * 0.04)
-    head_scale = 1.0 + realism_delta * 0.10 + stylization * 0.32
-    base_scale = 1.0 + realism_delta * 0.10 + stylization * 0.28
-    overhang_scale = 1.0 + realism_delta * 0.08 + stylization * 0.25
+    head_scale = 1.0 + realism_delta * 0.08 + stylization * 0.24
+    base_scale = 1.0 + realism_delta * 0.10 + stylization * 0.24
+    overhang_scale = 1.0 + realism_delta * 0.06 + stylization * 0.18
     asset_scale = dimensions.total_height / 5.20
-    scaled_bevel = style.bevel_width * asset_scale * 0.38
-    bevel_cap = min(dimensions.pole_top_diameter, dimensions.head_height) * 0.22
+    scaled_bevel = style.bevel_width * asset_scale * 0.34
+    bevel_cap = min(dimensions.pole_top_diameter, dimensions.head_height) * 0.20
 
     head_length = dimensions.head_length * head_scale
     head_width = dimensions.head_width * (
-        1.0 + realism_delta * 0.08 + stylization * 0.24
+        1.0 + realism_delta * 0.05 + stylization * 0.22
     )
     head_height = dimensions.head_height * (
-        1.0 + realism_delta * 0.05 + stylization * 0.18
+        1.0 + realism_delta * 0.04 + stylization * 0.15
     )
+    dome_scale = 1.0 + realism_delta * 0.04 + stylization * 0.28
 
     return ResolvedBadStreetLampStyle(
         detail_tier=detail_tier,
@@ -144,46 +145,71 @@ def resolve_bad_street_lamp_style(style, dimensions):
             ),
         ),
         curve_radius=dimensions.curve_radius
-        * (1.0 + realism_delta * 0.04 + stylization * 0.18),
+        * (1.0 + realism_delta * 0.04 + stylization * 0.16),
         horizontal_overhang=dimensions.horizontal_overhang * overhang_scale,
         head_length=head_length,
         head_width=head_width,
         head_height=head_height,
-        head_profile_sections=max(
-            3,
+        housing_profile_sections=max(
+            4,
             min(
                 9,
-                3 + detail_tier + round(style.geometry_smoothness * 3),
+                4 + detail_tier + round(style.geometry_smoothness * 2),
             ),
         ),
-        head_width_taper=(0.04, 0.065, 0.085)[detail_tier],
-        head_tip_taper=(0.08, 0.15, 0.22)[detail_tier],
-        head_top_drop=head_height
-        * (0.018 + 0.012 * detail_tier + 0.025 * stylization),
-        head_underbody_drop=head_height
-        * ((0.025, 0.085, 0.15)[detail_tier] + 0.05 * stylization),
-        panel_length=min(
-            dimensions.light_panel_length * head_scale,
+        housing_radial_segments=max(
+            10,
+            min(
+                48,
+                round(
+                    10
+                    + detail_tier * 2
+                    + 8 * style.geometry_smoothness
+                    + 6 * style.polygon_density
+                ),
+            ),
+        ),
+        housing_top_drop=head_height
+        * (0.025 + 0.012 * detail_tier + 0.025 * stylization),
+        glass_dome_length=min(
+            dimensions.glass_dome_length * head_scale,
             head_length * 0.80,
         ),
-        panel_width=min(
-            dimensions.light_panel_width
-            * (1.0 + realism_delta * 0.04 + stylization * 0.15),
-            head_width * 0.78,
+        glass_dome_width=min(
+            head_width * (0.72 + 0.05 * style.detail_level),
+            head_width * 0.80,
         ),
-        panel_bezel_width=max(
-            0.008,
-            dimensions.light_panel_width * (0.045 + 0.025 * style.detail_level),
+        glass_dome_height=dimensions.glass_dome_height * dome_scale,
+        dome_profile_sections=max(
+            4,
+            min(
+                10,
+                4 + detail_tier + round(style.geometry_smoothness * 2),
+            ),
         ),
-        panel_housing_depth=head_height
-        * (0.075 + 0.045 * style.detail_level),
-        panel_inset_depth=max(
-            0.002,
-            head_height * (0.015 + 0.012 * style.detail_level),
+        dome_radial_segments=max(
+            10,
+            min(
+                48,
+                round(
+                    10
+                    + detail_tier * 2
+                    + 9 * style.geometry_smoothness
+                    + 6 * style.polygon_density
+                ),
+            ),
+        ),
+        rim_width=max(
+            0.010,
+            head_width * (0.030 + 0.012 * style.detail_level),
+        ),
+        rim_height=max(
+            0.010,
+            head_height * (0.055 + 0.018 * style.detail_level),
         ),
         include_head_collar=detail_tier >= 1,
-        panel_has_bezel=detail_tier >= 1,
-        separate_light_housing=detail_tier >= 2,
+        rim_in_housing=detail_tier == 1,
+        separate_head_rim=detail_tier >= 2,
         bevel_width=min(scaled_bevel, bevel_cap),
         bevel_segments=max(
             1,
@@ -210,61 +236,6 @@ class _BadStreetLampMeshBuilder:
         offset = len(self.vertices)
         self.vertices.extend(tuple(vertex) for vertex in vertices)
         self.faces.extend(tuple(offset + index for index in face) for face in faces)
-
-    def add_box(self, center, size):
-        cx, cy, cz = center
-        sx, sy, sz = size
-        if min(sx, sy, sz) <= 0.0:
-            raise ValueError("Box dimensions must be positive.")
-        x0, x1 = cx - sx * 0.5, cx + sx * 0.5
-        y0, y1 = cy - sy * 0.5, cy + sy * 0.5
-        z0, z1 = cz - sz * 0.5, cz + sz * 0.5
-        vertices = (
-            (x0, y0, z0),
-            (x1, y0, z0),
-            (x1, y1, z0),
-            (x0, y1, z0),
-            (x0, y0, z1),
-            (x1, y0, z1),
-            (x1, y1, z1),
-            (x0, y1, z1),
-        )
-        faces = (
-            (0, 3, 2, 1),
-            (4, 5, 6, 7),
-            (0, 1, 5, 4),
-            (1, 2, 6, 5),
-            (2, 3, 7, 6),
-            (3, 0, 4, 7),
-        )
-        self._append(vertices, faces)
-
-    def add_rectangular_ring(self, center, outer_size, thickness, height):
-        cx, cy, cz = center
-        outer_x, outer_y = outer_size
-        inner_x = outer_x - thickness * 2.0
-        inner_y = outer_y - thickness * 2.0
-        if min(inner_x, inner_y, thickness, height) <= 0.0:
-            raise ValueError("Rectangular ring dimensions are invalid.")
-
-        z0, z1 = cz - height * 0.5, cz + height * 0.5
-        ox, oy = outer_x * 0.5, outer_y * 0.5
-        ix, iy = inner_x * 0.5, inner_y * 0.5
-        outer = ((-ox, -oy), (ox, -oy), (ox, oy), (-ox, oy))
-        inner = ((-ix, -iy), (ix, -iy), (ix, iy), (-ix, iy))
-        vertices = []
-        for z_value in (z0, z1):
-            vertices.extend((cx + x, cy + y, z_value) for x, y in outer)
-            vertices.extend((cx + x, cy + y, z_value) for x, y in inner)
-
-        faces = []
-        for index in range(4):
-            following = (index + 1) % 4
-            faces.append((index, following, 8 + following, 8 + index))
-            faces.append((4 + index, 12 + index, 12 + following, 4 + following))
-            faces.append((8 + index, 8 + following, 12 + following, 12 + index))
-            faces.append((index, 4 + index, 4 + following, following))
-        self._append(vertices, faces)
 
     def add_revolved_profile(self, profile, segments):
         if len(profile) < 2 or segments < 3:
@@ -364,45 +335,137 @@ class _BadStreetLampMeshBuilder:
             faces.append((top_center, top_ring + segment, top_ring + following))
         self._append(vertices, faces)
 
-    def add_profiled_head(self, stations):
-        """Extrude an X/Z head profile across its varying Y width."""
-        if len(stations) < 2:
-            raise ValueError("A profiled head needs at least two stations.")
+    def add_axial_loft(self, stations, radial_segments):
+        """Create a closed elliptical loft whose main axis follows X."""
+        if len(stations) < 2 or radial_segments < 6:
+            raise ValueError("An axial loft needs two stations and six sides.")
         if any(
             stations[index][0] >= stations[index + 1][0]
             for index in range(len(stations) - 1)
         ):
-            raise ValueError("Head-profile stations must increase along X.")
+            raise ValueError("Axial-loft stations must increase along X.")
 
         vertices = []
-        for x_value, bottom_z, top_z, half_width in stations:
-            if bottom_z >= top_z or half_width <= 0.0:
-                raise ValueError("Head-profile station dimensions are invalid.")
-            vertices.extend(
-                (
-                    (x_value, -half_width, bottom_z),
-                    (x_value, half_width, bottom_z),
-                    (x_value, half_width, top_z),
-                    (x_value, -half_width, top_z),
+        for x_value, center_z, half_width, vertical_radius in stations:
+            if min(half_width, vertical_radius) <= 0.0:
+                raise ValueError("Axial-loft radii must be positive.")
+            for segment in range(radial_segments):
+                angle = math.pi * 0.5 + math.tau * segment / radial_segments
+                vertices.append(
+                    (
+                        x_value,
+                        math.cos(angle) * half_width,
+                        center_z + math.sin(angle) * vertical_radius,
+                    )
                 )
-            )
 
         faces = []
-        for station in range(len(stations) - 1):
-            current = station * 4
-            following = (station + 1) * 4
-            faces.append((current, current + 1, following + 1, following))
-            faces.append((current + 3, following + 3, following + 2, current + 2))
-            faces.append((current, following, following + 3, current + 3))
-            faces.append((current + 1, current + 2, following + 2, following + 1))
-        faces.append((0, 3, 2, 1))
-        final = (len(stations) - 1) * 4
-        faces.append((final, final + 1, final + 2, final + 3))
+        for ring in range(len(stations) - 1):
+            current = ring * radial_segments
+            following_ring = (ring + 1) * radial_segments
+            for segment in range(radial_segments):
+                following = (segment + 1) % radial_segments
+                faces.append(
+                    (
+                        current + segment,
+                        current + following,
+                        following_ring + following,
+                        following_ring + segment,
+                    )
+                )
+
+        back_center = len(vertices)
+        vertices.append((stations[0][0], 0.0, stations[0][1]))
+        front_center = len(vertices)
+        vertices.append((stations[-1][0], 0.0, stations[-1][1]))
+        front_ring = (len(stations) - 1) * radial_segments
+        for segment in range(radial_segments):
+            following = (segment + 1) % radial_segments
+            faces.append((back_center, following, segment))
+            faces.append(
+                (front_center, front_ring + segment, front_ring + following)
+            )
+        self._append(vertices, faces)
+
+    def add_elliptical_ring(
+        self,
+        center,
+        outer_radii,
+        inner_radii,
+        height,
+        segments,
+    ):
+        """Create a closed horizontal elliptical annular prism."""
+        cx, cy, cz = center
+        outer_x, outer_y = outer_radii
+        inner_x, inner_y = inner_radii
+        if (
+            min(inner_x, inner_y, height) <= 0.0
+            or outer_x <= inner_x
+            or outer_y <= inner_y
+            or segments < 8
+        ):
+            raise ValueError("Elliptical ring dimensions are invalid.")
+
+        z0, z1 = cz - height * 0.5, cz + height * 0.5
+        vertices = []
+        for z_value in (z0, z1):
+            for radii in (outer_radii, inner_radii):
+                radius_x, radius_y = radii
+                for segment in range(segments):
+                    angle = math.tau * segment / segments
+                    vertices.append(
+                        (
+                            cx + math.cos(angle) * radius_x,
+                            cy + math.sin(angle) * radius_y,
+                            z_value,
+                        )
+                    )
+
+        bottom_outer = 0
+        bottom_inner = segments
+        top_outer = segments * 2
+        top_inner = segments * 3
+        faces = []
+        for segment in range(segments):
+            following = (segment + 1) % segments
+            faces.append(
+                (
+                    bottom_outer + segment,
+                    bottom_outer + following,
+                    top_outer + following,
+                    top_outer + segment,
+                )
+            )
+            faces.append(
+                (
+                    bottom_inner + segment,
+                    top_inner + segment,
+                    top_inner + following,
+                    bottom_inner + following,
+                )
+            )
+            faces.append(
+                (
+                    top_outer + segment,
+                    top_outer + following,
+                    top_inner + following,
+                    top_inner + segment,
+                )
+            )
+            faces.append(
+                (
+                    bottom_outer + segment,
+                    bottom_inner + segment,
+                    bottom_inner + following,
+                    bottom_outer + following,
+                )
+            )
         self._append(vertices, faces)
 
 
 class BadStreetLampGenerator(BaseGenerator):
-    """Generate a simple curved multi-object municipal street lamp."""
+    """Generate an older multi-object curved municipal street lamp."""
 
     generator_id = BAD_STREET_LAMP_GENERATOR_ID
 
@@ -416,7 +479,14 @@ class BadStreetLampGenerator(BaseGenerator):
         self.tag_generated_object(root)
         return root
 
-    def _create_mesh_object(self, name, builder, collection, root):
+    def _create_mesh_object(
+        self,
+        name,
+        builder,
+        collection,
+        root,
+        smooth=False,
+    ):
         if not builder.vertices or not builder.faces:
             raise ValueError(f"Mesh '{name}' has no geometry.")
 
@@ -435,6 +505,9 @@ class BadStreetLampGenerator(BaseGenerator):
             if mesh.validate(clean_customdata=False):
                 raise RuntimeError(f"Mesh validation changed invalid data in '{name}'.")
             mesh.update(calc_edges=True)
+            if smooth:
+                for polygon in mesh.polygons:
+                    polygon.use_smooth = True
 
             obj = bpy.data.objects.new(name, mesh)
             collection.objects.link(obj)
@@ -508,9 +581,7 @@ class BadStreetLampGenerator(BaseGenerator):
             raise ValueError("Selected dimensions leave insufficient room for the curve.")
 
         p0 = Vector((0.0, 0.0, dimensions.straight_height))
-        p3 = Vector(
-            (resolved.horizontal_overhang, 0.0, head_connection_z)
-        )
+        p3 = Vector((resolved.horizontal_overhang, 0.0, head_connection_z))
         vertical_room = head_connection_z - dimensions.straight_height
         vertical_handle = min(resolved.curve_radius, vertical_room * 0.82)
         horizontal_handle = min(
@@ -532,45 +603,75 @@ class BadStreetLampGenerator(BaseGenerator):
         radii = []
         for index in range(len(points)):
             factor = index / (len(points) - 1)
-            radii.append(
-                bottom_radius + (top_radius - bottom_radius) * factor
-            )
+            radii.append(bottom_radius + (top_radius - bottom_radius) * factor)
         return tuple(points), tuple(radii), p3
 
     @staticmethod
-    def _head_stations(connection, resolved, total_height):
-        back_x = connection.x - resolved.pole_top_diameter * 0.12
+    def _housing_stations(connection, resolved, total_height):
+        back_x = connection.x - resolved.pole_top_diameter * 0.18
         stations = []
-        for index in range(resolved.head_profile_sections):
-            factor = index / (resolved.head_profile_sections - 1)
-            x_value = back_x + resolved.head_length * factor
-            top_z = total_height - resolved.head_top_drop * factor**1.25
-            bottom_z = (
-                top_z
-                - resolved.head_height
-                * (1.0 - resolved.head_tip_taper * factor)
-                - resolved.head_underbody_drop
-                * math.sin(math.pi * factor) ** 1.35
-            )
+        for index in range(resolved.housing_profile_sections):
+            factor = index / (resolved.housing_profile_sections - 1)
+            bulge = math.sin(math.pi * factor) ** 0.65
             half_width = (
                 resolved.head_width
                 * 0.5
-                * (1.0 - resolved.head_width_taper * factor)
+                * (0.58 + 0.42 * bulge)
+                * (1.0 - 0.12 * factor)
             )
-            stations.append((x_value, bottom_z, top_z, half_width))
+            vertical_radius = (
+                resolved.head_height
+                * 0.5
+                * (0.62 + 0.38 * bulge)
+                * (1.0 - 0.08 * factor)
+            )
+            top_z = total_height - resolved.housing_top_drop * factor**1.20
+            stations.append(
+                (
+                    back_x + resolved.head_length * factor,
+                    top_z - vertical_radius,
+                    half_width,
+                    vertical_radius,
+                )
+            )
         return tuple(stations)
 
     @staticmethod
-    def _profile_at_factor(resolved, total_height, factor):
-        top_z = total_height - resolved.head_top_drop * factor**1.25
-        bottom_z = (
-            top_z
-            - resolved.head_height
-            * (1.0 - resolved.head_tip_taper * factor)
-            - resolved.head_underbody_drop
-            * math.sin(math.pi * factor) ** 1.35
+    def _housing_bottom_at_factor(resolved, total_height, factor):
+        bulge = math.sin(math.pi * factor) ** 0.65
+        vertical_radius = (
+            resolved.head_height
+            * 0.5
+            * (0.62 + 0.38 * bulge)
+            * (1.0 - 0.08 * factor)
         )
-        return bottom_z
+        top_z = total_height - resolved.housing_top_drop * factor**1.20
+        return top_z - vertical_radius * 2.0
+
+    @staticmethod
+    def _dome_stations(dome_center_x, dome_top_z, resolved):
+        stations = []
+        start_x = dome_center_x - resolved.glass_dome_length * 0.5
+        for index in range(resolved.dome_profile_sections):
+            factor = index / (resolved.dome_profile_sections - 1)
+            envelope = 0.18 + 0.82 * math.sin(math.pi * factor) ** 0.68
+            vertical_radius = (
+                resolved.glass_dome_height
+                * 0.60
+                * (0.22 + 0.78 * math.sin(math.pi * factor) ** 0.72)
+            )
+            center_z = dome_top_z - resolved.glass_dome_height * (
+                0.30 + 0.10 * envelope
+            )
+            stations.append(
+                (
+                    start_x + resolved.glass_dome_length * factor,
+                    center_z,
+                    resolved.glass_dome_width * 0.5 * envelope,
+                    vertical_radius,
+                )
+            )
+        return tuple(stations)
 
     def generate(self, context):
         collection = self.get_target_collection(context)
@@ -581,10 +682,24 @@ class BadStreetLampGenerator(BaseGenerator):
             dimensions,
             resolved,
         )
-        stations = self._head_stations(
+        housing_stations = self._housing_stations(
             connection,
             resolved,
             dimensions.total_height,
+        )
+        dome_factor = 0.60
+        back_x = housing_stations[0][0]
+        dome_center_x = back_x + resolved.head_length * dome_factor
+        housing_bottom_z = self._housing_bottom_at_factor(
+            resolved,
+            dimensions.total_height,
+            dome_factor,
+        )
+        dome_top_z = housing_bottom_z + resolved.head_height * 0.11
+        dome_stations = self._dome_stations(
+            dome_center_x,
+            dome_top_z,
+            resolved,
         )
 
         created_objects = []
@@ -604,7 +719,7 @@ class BadStreetLampGenerator(BaseGenerator):
                 root,
             )
             created_objects.append(base)
-            self._add_bevel(base, resolved, 0.45)
+            self._add_bevel(base, resolved, 0.42)
 
             pole_builder = _BadStreetLampMeshBuilder()
             pole_builder.add_swept_tube(
@@ -617,14 +732,15 @@ class BadStreetLampGenerator(BaseGenerator):
                 pole_builder,
                 collection,
                 root,
+                smooth=True,
             )
             created_objects.append(pole)
-            self._add_bevel(pole, resolved, 0.16)
+            self._add_bevel(pole, resolved, 0.14)
 
             if resolved.include_head_collar:
                 collar_length = max(
-                    resolved.pole_top_diameter * 0.72,
-                    resolved.head_length * 0.075,
+                    resolved.pole_top_diameter * 0.78,
+                    resolved.head_length * 0.10,
                 )
                 collar_start = Vector(connection) - Vector(
                     (collar_length * 0.72, 0.0, 0.0)
@@ -632,9 +748,7 @@ class BadStreetLampGenerator(BaseGenerator):
                 collar_end = Vector(connection) + Vector(
                     (collar_length * 0.28, 0.0, 0.0)
                 )
-                collar_radius = resolved.pole_top_diameter * (
-                    0.57 if resolved.detail_tier == 1 else 0.55
-                )
+                collar_radius = resolved.pole_top_diameter * 0.57
                 collar_builder = _BadStreetLampMeshBuilder()
                 collar_builder.add_swept_tube(
                     (tuple(collar_start), tuple(collar_end)),
@@ -646,96 +760,80 @@ class BadStreetLampGenerator(BaseGenerator):
                     collar_builder,
                     collection,
                     root,
+                    smooth=True,
                 )
                 created_objects.append(collar)
-                self._add_bevel(collar, resolved, 0.12)
+                self._add_bevel(collar, resolved, 0.10)
 
-            head_builder = _BadStreetLampMeshBuilder()
-            head_builder.add_profiled_head(stations)
-            head = self._create_mesh_object(
-                "SM_BadStreetLamp_Head",
-                head_builder,
+            ring_outer = (
+                resolved.glass_dome_length * 0.5 + resolved.rim_width,
+                resolved.glass_dome_width * 0.5 + resolved.rim_width,
+            )
+            ring_inner = (
+                resolved.glass_dome_length * 0.5 - resolved.rim_width * 0.35,
+                resolved.glass_dome_width * 0.5 - resolved.rim_width * 0.35,
+            )
+            ring_center = (
+                dome_center_x,
+                0.0,
+                dome_top_z - resolved.rim_height * 0.30,
+            )
+
+            housing_builder = _BadStreetLampMeshBuilder()
+            housing_builder.add_axial_loft(
+                housing_stations,
+                resolved.housing_radial_segments,
+            )
+            if resolved.rim_in_housing:
+                housing_builder.add_elliptical_ring(
+                    ring_center,
+                    ring_outer,
+                    ring_inner,
+                    resolved.rim_height,
+                    resolved.housing_radial_segments,
+                )
+            housing = self._create_mesh_object(
+                "SM_BadStreetLamp_HeadHousing",
+                housing_builder,
                 collection,
                 root,
+                smooth=True,
             )
-            created_objects.append(head)
-            self._add_bevel(head, resolved, 0.42)
+            created_objects.append(housing)
+            self._add_bevel(housing, resolved, 0.16)
 
-            panel_factor = 0.58
-            panel_center_x = (
-                stations[0][0] + resolved.head_length * panel_factor
-            )
-            head_bottom_z = self._profile_at_factor(
-                resolved,
-                dimensions.total_height,
-                panel_factor,
-            )
-            housing_top_z = head_bottom_z + resolved.head_height * 0.018
-            housing_bottom_z = housing_top_z - resolved.panel_housing_depth
-            panel_thickness = max(0.005, resolved.head_height * 0.038)
-            panel_center_z = (
-                housing_bottom_z
-                + resolved.panel_inset_depth
-                + panel_thickness * 0.5
-            )
-
-            if resolved.separate_light_housing:
-                housing_builder = _BadStreetLampMeshBuilder()
-                housing_builder.add_rectangular_ring(
-                    (
-                        panel_center_x,
-                        0.0,
-                        (housing_top_z + housing_bottom_z) * 0.5,
-                    ),
-                    (
-                        resolved.panel_length + resolved.panel_bezel_width * 2.0,
-                        resolved.panel_width + resolved.panel_bezel_width * 2.0,
-                    ),
-                    resolved.panel_bezel_width,
-                    resolved.panel_housing_depth,
+            if resolved.separate_head_rim:
+                rim_builder = _BadStreetLampMeshBuilder()
+                rim_builder.add_elliptical_ring(
+                    ring_center,
+                    ring_outer,
+                    ring_inner,
+                    resolved.rim_height,
+                    resolved.housing_radial_segments,
                 )
-                housing = self._create_mesh_object(
-                    "SM_BadStreetLamp_LightHousing",
-                    housing_builder,
+                rim = self._create_mesh_object(
+                    "SM_BadStreetLamp_HeadRim",
+                    rim_builder,
                     collection,
                     root,
+                    smooth=True,
                 )
-                created_objects.append(housing)
-                self._add_bevel(housing, resolved, 0.14)
+                created_objects.append(rim)
+                self._add_bevel(rim, resolved, 0.08)
 
-            panel_builder = _BadStreetLampMeshBuilder()
-            if resolved.panel_has_bezel and not resolved.separate_light_housing:
-                panel_builder.add_rectangular_ring(
-                    (
-                        panel_center_x,
-                        0.0,
-                        (housing_top_z + housing_bottom_z) * 0.5,
-                    ),
-                    (
-                        resolved.panel_length + resolved.panel_bezel_width * 2.0,
-                        resolved.panel_width + resolved.panel_bezel_width * 2.0,
-                    ),
-                    resolved.panel_bezel_width,
-                    resolved.panel_housing_depth,
-                )
-            if not resolved.panel_has_bezel:
-                panel_center_z = head_bottom_z - panel_thickness * 0.35
-            panel_builder.add_box(
-                (panel_center_x, 0.0, panel_center_z),
-                (
-                    resolved.panel_length,
-                    resolved.panel_width,
-                    panel_thickness,
-                ),
+            dome_builder = _BadStreetLampMeshBuilder()
+            dome_builder.add_axial_loft(
+                dome_stations,
+                resolved.dome_radial_segments,
             )
-            panel = self._create_mesh_object(
-                "SM_BadStreetLamp_LightPanel",
-                panel_builder,
+            dome = self._create_mesh_object(
+                "SM_BadStreetLamp_GlassDome",
+                dome_builder,
                 collection,
                 root,
+                smooth=True,
             )
-            created_objects.append(panel)
-            self._add_bevel(panel, resolved, 0.10)
+            created_objects.append(dome)
 
             root["blender_tool_part_count"] = len(created_objects) - 1
             root["blender_tool_style_detail_tier"] = resolved.detail_tier

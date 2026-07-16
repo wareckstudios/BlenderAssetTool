@@ -27,7 +27,11 @@ class ResolvedClassicStreetLampStyle:
     detail_tier: int
     base_width: float
     pole_bottom_diameter: float
+    mid_pole_diameter: float
     pole_top_diameter: float
+    lower_reinforcement_height: float
+    upper_reinforcement_height: float
+    pole_transition_length: float
     pole_sides: int
     round_segments: int
     head_length: float
@@ -39,6 +43,7 @@ class ResolvedClassicStreetLampStyle:
     head_tip_taper: float
     head_top_curve: float
     head_underbody_drop: float
+    head_rear_bulk: float
     adapter_height: float
     separate_adapter: bool
     panel_length: float
@@ -98,8 +103,8 @@ def resolve_classic_street_lamp_style(style, dimensions):
     head_height = dimensions.head_height * (
         1.0 + realism_delta * 0.05 + stylization * 0.22
     )
-    underbody_ratio = (0.035, 0.110, 0.220)[detail_tier] + 0.08 * stylization
-    asset_scale = dimensions.total_height / 5.5
+    underbody_ratio = (0.080, 0.190, 0.300)[detail_tier] + 0.08 * stylization
+    asset_scale = dimensions.total_height / 5.8
     scaled_bevel = style.bevel_width * asset_scale * 0.45
     bevel_cap = min(dimensions.pole_top_diameter, dimensions.head_height) * 0.25
 
@@ -107,7 +112,26 @@ def resolve_classic_street_lamp_style(style, dimensions):
         detail_tier=detail_tier,
         base_width=dimensions.base_width * base_scale,
         pole_bottom_diameter=dimensions.pole_bottom_diameter * pole_scale,
+        mid_pole_diameter=(
+            dimensions.pole_top_diameter * pole_top_scale
+            + (
+                dimensions.pole_bottom_diameter * pole_scale
+                - dimensions.pole_top_diameter * pole_top_scale
+            )
+            * 0.35
+        ),
         pole_top_diameter=dimensions.pole_top_diameter * pole_top_scale,
+        lower_reinforcement_height=dimensions.total_height
+        * (0.095 + 0.018 * style.detail_level),
+        upper_reinforcement_height=max(
+            head_height * (1.35 + 0.25 * style.detail_level),
+            dimensions.total_height * 0.050,
+        ),
+        pole_transition_length=max(
+            0.10 * asset_scale,
+            dimensions.total_height
+            * (0.018 + 0.006 * style.geometry_smoothness),
+        ),
         pole_sides=max(
             8,
             min(
@@ -144,12 +168,14 @@ def resolve_classic_street_lamp_style(style, dimensions):
                 3 + detail_tier + round(style.geometry_smoothness * 2),
             ),
         ),
-        head_width_taper=0.04 + 0.035 * style.proportion_realism,
-        head_tip_taper=(0.08, 0.16, 0.24)[detail_tier],
+        head_width_taper=(0.20, 0.18, 0.15)[detail_tier],
+        head_tip_taper=(0.24, 0.30, 0.34)[detail_tier],
         head_top_curve=head_height
-        * (0.015 + 0.012 * detail_tier + 0.04 * stylization),
+        * (0.075 + 0.025 * detail_tier + 0.04 * stylization),
         head_underbody_drop=head_height * underbody_ratio,
-        adapter_height=head_height * (0.70 + 0.35 * style.detail_level),
+        head_rear_bulk=head_height
+        * ((0.10, 0.15, 0.18)[detail_tier] + 0.05 * stylization),
+        adapter_height=head_height * (0.95 + 0.35 * style.detail_level),
         separate_adapter=detail_tier >= 1,
         panel_length=min(
             dimensions.light_panel_length * head_scale,
@@ -307,37 +333,68 @@ class _MeshBuilder:
             faces.append((top_center, top_ring + segment, top_ring + following))
         self._append(vertices, faces)
 
-    def add_profiled_head(self, stations):
-        """Extrude an X/Z head profile across its varying Y width."""
+    def add_contoured_head(self, stations):
+        """Loft a crowned ten-point housing cross-section along X."""
         if len(stations) < 2:
-            raise ValueError("A profiled head needs at least two stations.")
-        if any(stations[index][0] >= stations[index + 1][0] for index in range(len(stations) - 1)):
+            raise ValueError("A contoured head needs at least two stations.")
+        if any(
+            stations[index][0] >= stations[index + 1][0]
+            for index in range(len(stations) - 1)
+        ):
             raise ValueError("Head-profile stations must increase along X.")
 
         vertices = []
-        for x_value, bottom_z, top_z, half_width in stations:
-            if bottom_z >= top_z or half_width <= 0.0:
+        for (
+            x_value,
+            bottom_z,
+            top_z,
+            half_width,
+            bottom_half_width,
+            top_half_width,
+            lower_round,
+            side_round,
+        ) in stations:
+            height = top_z - bottom_z
+            if (
+                height <= 0.0
+                or min(half_width, bottom_half_width, top_half_width) <= 0.0
+                or max(bottom_half_width, top_half_width) >= half_width
+                or min(lower_round, side_round) <= 0.0
+            ):
                 raise ValueError("Head-profile station dimensions are invalid.")
             vertices.extend(
                 (
-                    (x_value, -half_width, bottom_z),
-                    (x_value, half_width, bottom_z),
-                    (x_value, half_width, top_z),
-                    (x_value, -half_width, top_z),
+                    (x_value, -bottom_half_width, bottom_z),
+                    (x_value, -half_width * 0.92, bottom_z + lower_round),
+                    (x_value, -half_width, bottom_z + side_round),
+                    (x_value, -half_width * 0.94, top_z - side_round),
+                    (x_value, -top_half_width, top_z),
+                    (x_value, top_half_width, top_z),
+                    (x_value, half_width * 0.94, top_z - side_round),
+                    (x_value, half_width, bottom_z + side_round),
+                    (x_value, half_width * 0.92, bottom_z + lower_round),
+                    (x_value, bottom_half_width, bottom_z),
                 )
             )
 
+        ring_size = 10
         faces = []
         for station in range(len(stations) - 1):
-            current = station * 4
-            following = (station + 1) * 4
-            faces.append((current, current + 1, following + 1, following))
-            faces.append((current + 3, following + 3, following + 2, current + 2))
-            faces.append((current, following, following + 3, current + 3))
-            faces.append((current + 1, current + 2, following + 2, following + 1))
-        faces.append((0, 3, 2, 1))
-        final = (len(stations) - 1) * 4
-        faces.append((final, final + 1, final + 2, final + 3))
+            current = station * ring_size
+            following_ring = (station + 1) * ring_size
+            for index in range(ring_size):
+                following = (index + 1) % ring_size
+                faces.append(
+                    (
+                        current + index,
+                        current + following,
+                        following_ring + following,
+                        following_ring + index,
+                    )
+                )
+        faces.append(tuple(reversed(range(ring_size))))
+        final = (len(stations) - 1) * ring_size
+        faces.append(tuple(final + index for index in range(ring_size)))
         self._append(vertices, faces)
 
 
@@ -408,24 +465,28 @@ class ClassicStreetLampGenerator(BaseGenerator):
         if resolved.base_profile_tier == 0:
             return (
                 (radius, 0.0),
-                (radius, height * 0.72),
-                (max(pole_radius * 1.22, radius * 0.62), height),
+                (radius, height * 0.24),
+                (radius * 0.88, height * 0.36),
+                (radius * 0.78, height * 0.72),
+                (max(pole_radius * 1.24, radius * 0.58), height),
             )
         if resolved.base_profile_tier == 1:
             return (
                 (radius, 0.0),
-                (radius, height * 0.42),
-                (radius * 0.86, height * 0.58),
-                (radius * 0.68, height * 0.78),
-                (max(pole_radius * 1.18, radius * 0.50), height),
+                (radius, height * 0.24),
+                (radius * 0.93, height * 0.34),
+                (radius * 0.84, height * 0.48),
+                (radius * 0.72, height * 0.74),
+                (max(pole_radius * 1.22, radius * 0.54), height),
             )
         return (
             (radius, 0.0),
-            (radius, height * 0.30),
-            (radius * 0.91, height * 0.43),
-            (radius * 0.78, height * 0.60),
-            (radius * 0.64, height * 0.78),
-            (max(pole_radius * 1.16, radius * 0.48), height),
+            (radius, height * 0.20),
+            (radius * 0.95, height * 0.29),
+            (radius * 0.88, height * 0.40),
+            (radius * 0.80, height * 0.54),
+            (radius * 0.70, height * 0.76),
+            (max(pole_radius * 1.20, radius * 0.52), height),
         )
 
     @staticmethod
@@ -437,18 +498,34 @@ class ClassicStreetLampGenerator(BaseGenerator):
             x_value = back_x + resolved.head_length * factor
             top_z = dimensions.total_height - resolved.head_top_curve * factor**1.35
             lower_curve = math.sin(math.pi * factor) ** 1.35
+            rear_bulk = resolved.head_rear_bulk * (1.0 - factor) ** 1.70
             bottom_z = (
                 top_z
                 - resolved.head_height
                 * (1.0 - resolved.head_tip_taper * factor)
                 - resolved.head_underbody_drop * lower_curve
+                - rear_bulk
             )
             half_width = (
                 resolved.head_width
                 * 0.5
                 * (1.0 - resolved.head_width_taper * factor)
             )
-            stations.append((x_value, bottom_z, top_z, half_width))
+            height = top_z - bottom_z
+            bottom_half_width = half_width * (0.64 + 0.05 * factor)
+            top_half_width = half_width * (0.66 - 0.05 * factor)
+            stations.append(
+                (
+                    x_value,
+                    bottom_z,
+                    top_z,
+                    half_width,
+                    bottom_half_width,
+                    top_half_width,
+                    height * 0.11,
+                    height * 0.23,
+                )
+            )
         return tuple(stations)
 
     @staticmethod
@@ -460,6 +537,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
             * (1.0 - resolved.head_tip_taper * factor)
             - resolved.head_underbody_drop
             * math.sin(math.pi * factor) ** 1.35
+            - resolved.head_rear_bulk * (1.0 - factor) ** 1.70
         )
         half_width = (
             resolved.head_width
@@ -508,18 +586,51 @@ class ClassicStreetLampGenerator(BaseGenerator):
 
             pole_builder = _MeshBuilder()
             bottom_radius = resolved.pole_bottom_diameter * 0.5
+            mid_radius = resolved.mid_pole_diameter * 0.5
             top_radius = resolved.pole_top_diameter * 0.5
+            lower_zone_end = (
+                dimensions.base_height + resolved.lower_reinforcement_height
+            )
+            lower_transition_end = (
+                lower_zone_end + resolved.pole_transition_length
+            )
+            upper_transition_start = (
+                adapter_bottom_z
+                - resolved.upper_reinforcement_height
+                - resolved.pole_transition_length
+            )
+            upper_zone_start = (
+                adapter_bottom_z - resolved.upper_reinforcement_height
+            )
+            if upper_transition_start <= lower_transition_end + 0.50:
+                raise ValueError(
+                    "Selected dimensions leave insufficient room for pole zones."
+                )
+            common_pole_profile = (
+                (bottom_radius * 1.08, dimensions.base_height * 0.82),
+                (bottom_radius * 1.08, dimensions.base_height * 0.98),
+                (
+                    bottom_radius,
+                    dimensions.base_height
+                    + resolved.lower_reinforcement_height * 0.58,
+                ),
+                (mid_radius * 1.06, lower_zone_end),
+                (mid_radius, lower_transition_end),
+                (mid_radius, upper_transition_start),
+                (top_radius * 1.12, upper_zone_start),
+            )
             if resolved.separate_adapter:
-                pole_profile = (
-                    (bottom_radius, dimensions.base_height * 0.88),
-                    (top_radius, adapter_bottom_z + 0.025),
+                pole_profile = common_pole_profile + (
+                    (top_radius * 1.16, adapter_bottom_z + 0.025),
                 )
             else:
-                pole_profile = (
-                    (bottom_radius, dimensions.base_height * 0.88),
-                    (top_radius, adapter_bottom_z),
-                    (top_radius * 1.14, adapter_top_z - resolved.adapter_height * 0.28),
-                    (resolved.head_width * 0.18, adapter_top_z),
+                pole_profile = common_pole_profile + (
+                    (top_radius * 1.16, adapter_bottom_z),
+                    (
+                        top_radius * 1.24,
+                        adapter_top_z - resolved.adapter_height * 0.38,
+                    ),
+                    (resolved.head_width * 0.20, adapter_top_z),
                 )
             pole_builder.add_revolved_profile(pole_profile, resolved.pole_sides)
             pole = self._create_mesh_object(
@@ -533,20 +644,43 @@ class ClassicStreetLampGenerator(BaseGenerator):
 
             if resolved.separate_adapter:
                 adapter_builder = _MeshBuilder()
-                adapter_radius = resolved.head_width * 0.18
+                adapter_radius = resolved.head_width * 0.22
                 if resolved.detail_tier == 1:
                     adapter_profile = (
-                        (top_radius * 1.04, adapter_bottom_z),
-                        (top_radius * 1.12, adapter_bottom_z + resolved.adapter_height * 0.28),
-                        (adapter_radius * 0.88, adapter_top_z - resolved.adapter_height * 0.20),
+                        (top_radius * 1.14, adapter_bottom_z),
+                        (
+                            top_radius * 1.20,
+                            adapter_bottom_z + resolved.adapter_height * 0.22,
+                        ),
+                        (
+                            adapter_radius * 0.80,
+                            adapter_bottom_z + resolved.adapter_height * 0.55,
+                        ),
+                        (
+                            adapter_radius * 0.98,
+                            adapter_top_z - resolved.adapter_height * 0.18,
+                        ),
                         (adapter_radius, adapter_top_z),
                     )
                 else:
                     adapter_profile = (
-                        (top_radius * 1.02, adapter_bottom_z),
-                        (top_radius * 1.14, adapter_bottom_z + resolved.adapter_height * 0.18),
-                        (adapter_radius * 0.72, adapter_bottom_z + resolved.adapter_height * 0.48),
-                        (adapter_radius * 0.90, adapter_top_z - resolved.adapter_height * 0.25),
+                        (top_radius * 1.12, adapter_bottom_z),
+                        (
+                            top_radius * 1.22,
+                            adapter_bottom_z + resolved.adapter_height * 0.16,
+                        ),
+                        (
+                            adapter_radius * 0.70,
+                            adapter_bottom_z + resolved.adapter_height * 0.40,
+                        ),
+                        (
+                            adapter_radius * 0.84,
+                            adapter_bottom_z + resolved.adapter_height * 0.66,
+                        ),
+                        (
+                            adapter_radius * 0.96,
+                            adapter_top_z - resolved.adapter_height * 0.18,
+                        ),
                         (adapter_radius, adapter_top_z),
                     )
                 adapter_builder.add_revolved_profile(
@@ -563,7 +697,7 @@ class ClassicStreetLampGenerator(BaseGenerator):
                 self._add_bevel(adapter, resolved, 0.34)
 
             head_builder = _MeshBuilder()
-            head_builder.add_profiled_head(stations)
+            head_builder.add_contoured_head(stations)
             head = self._create_mesh_object(
                 "SM_ClassicStreetLamp_Head",
                 head_builder,
@@ -573,8 +707,13 @@ class ClassicStreetLampGenerator(BaseGenerator):
             created_objects.append(head)
             self._add_bevel(head, resolved, 0.48)
 
-            panel_center_x = resolved.head_overhang - resolved.head_length * 0.45
-            head_bottom_z = min(station[1] for station in stations)
+            panel_factor = 0.58
+            panel_center_x = back_x + resolved.head_length * panel_factor
+            head_bottom_z, _panel_top_z, _panel_half_width = self._profile_at_factor(
+                dimensions,
+                resolved,
+                panel_factor,
+            )
             housing_top_z = head_bottom_z + resolved.head_height * 0.025
             housing_bottom_z = housing_top_z - resolved.panel_housing_depth
             panel_thickness = max(0.006, resolved.head_height * 0.045)

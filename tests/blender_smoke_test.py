@@ -146,7 +146,7 @@ def _test_presets(settings):
         assert bpy.ops.blendertool.generate_classic_street_lamp() == {"FINISHED"}
         objects, meshes, _root = _validate_asset(
             CLASSIC_STREET_LAMP_GENERATOR_ID,
-            5.5,
+            5.8,
             "SM_ClassicStreetLamp_Root",
         )
         classic_metrics[preset] = (
@@ -159,9 +159,9 @@ def _test_presets(settings):
         )
 
     assert classic_metrics == {
-        "GROUNDED_STYLIZED": (6, 252),
-        "MORE_REALISTIC": (9, 431),
-        "MORE_SIMPLIFIED": (5, 134),
+        "GROUNDED_STYLIZED": (6, 454),
+        "MORE_REALISTIC": (9, 677),
+        "MORE_SIMPLIFIED": (5, 302),
     }
     assert (
         classic_resolved["MORE_REALISTIC"].pole_bottom_diameter
@@ -193,11 +193,17 @@ def _test_presets(settings):
             get_style_settings(bpy.context),
             get_bad_street_lamp_dimensions(bpy.context),
         )
+        object_names = {obj.name for obj in objects}
+        assert "SM_BadStreetLamp_HeadHousing" in object_names
+        assert "SM_BadStreetLamp_GlassDome" in object_names
+        assert "SM_BadStreetLamp_Head" not in object_names
+        assert "SM_BadStreetLamp_LightPanel" not in object_names
+        assert "SM_BadStreetLamp_LightHousing" not in object_names
 
     assert bad_metrics == {
-        "GROUNDED_STYLIZED": (6, 412, 14),
-        "MORE_REALISTIC": (7, 594, 19),
-        "MORE_SIMPLIFIED": (5, 210, 9),
+        "GROUNDED_STYLIZED": (6, 678, 14),
+        "MORE_REALISTIC": (7, 1007, 19),
+        "MORE_SIMPLIFIED": (5, 328, 9),
     }
     assert len({round(value, 5) for value in bad_xmax.values()}) == 3
     assert (
@@ -244,17 +250,17 @@ def _test_coexistence_and_custom_dimensions(settings):
     classic = settings.classic_street_lamp
     classic_values = {
         "total_height": 6.4,
-        "pole_bottom_diameter": 0.18,
-        "pole_top_diameter": 0.115,
-        "base_width": 0.38,
-        "base_height": 0.24,
-        "head_length": 1.10,
-        "head_width": 0.31,
-        "head_height": 0.16,
-        "head_overhang": 0.90,
-        "light_panel_length": 0.74,
-        "light_panel_width": 0.18,
-        "pole_sides": 18,
+        "pole_bottom_diameter": 0.21,
+        "pole_top_diameter": 0.145,
+        "base_width": 0.49,
+        "base_height": 0.34,
+        "head_length": 1.22,
+        "head_width": 0.38,
+        "head_height": 0.22,
+        "head_overhang": 1.02,
+        "light_panel_length": 0.84,
+        "light_panel_width": 0.23,
+        "pole_sides": 20,
     }
     for name, value in classic_values.items():
         setattr(classic, name, value)
@@ -276,12 +282,12 @@ def _test_coexistence_and_custom_dimensions(settings):
         "straight_height": 5.15,
         "curve_radius": 0.62,
         "horizontal_overhang": 0.82,
-        "head_length": 0.88,
-        "head_width": 0.23,
-        "head_height": 0.13,
-        "light_panel_length": 0.62,
-        "light_panel_width": 0.14,
-        "pole_sides": 18,
+        "head_length": 0.78,
+        "head_width": 0.38,
+        "head_height": 0.22,
+        "glass_dome_length": 0.58,
+        "glass_dome_height": 0.12,
+        "pole_sides": 16,
     }
     for name, value in bad_values.items():
         setattr(bad, name, value)
@@ -307,6 +313,48 @@ def main():
             "BAD_STREET_LAMP",
         ]
         assert not hasattr(settings, "street_lamp")
+
+        classic_defaults = settings.classic_street_lamp
+        expected_classic_defaults = {
+            "total_height": 5.8,
+            "pole_bottom_diameter": 0.20,
+            "pole_top_diameter": 0.14,
+            "base_width": 0.46,
+            "base_height": 0.32,
+            "head_length": 1.15,
+            "head_width": 0.36,
+            "head_height": 0.21,
+            "head_overhang": 0.98,
+            "light_panel_length": 0.80,
+            "light_panel_width": 0.22,
+            "pole_sides": 18,
+        }
+        for name, expected in expected_classic_defaults.items():
+            actual = getattr(classic_defaults, name)
+            assert abs(float(actual) - expected) < 1e-5, (name, actual)
+
+        bad_defaults = settings.bad_street_lamp
+        expected_bad_defaults = {
+            "total_height": 5.20,
+            "pole_bottom_diameter": 0.145,
+            "pole_top_diameter": 0.105,
+            "base_width": 0.26,
+            "base_height": 0.14,
+            "straight_height": 4.30,
+            "curve_radius": 0.52,
+            "horizontal_overhang": 0.58,
+            "head_length": 0.62,
+            "head_width": 0.34,
+            "head_height": 0.20,
+            "glass_dome_length": 0.44,
+            "glass_dome_height": 0.11,
+            "pole_sides": 12,
+        }
+        for name, expected in expected_bad_defaults.items():
+            actual = getattr(bad_defaults, name)
+            assert abs(float(actual) - expected) < 1e-5, (name, actual)
+        assert not hasattr(bad_defaults, "light_panel_length")
+        assert not hasattr(bad_defaults, "light_panel_width")
 
         apply_style_preset(settings.style, "GROUNDED_STYLIZED")
         settings.style.geometry_smoothness = 0.71

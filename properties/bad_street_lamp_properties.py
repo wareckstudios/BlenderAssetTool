@@ -29,43 +29,43 @@ BAD_STREET_LAMP_DIMENSION_SPECS = MappingProxyType(
             "Gesamthöhe", "Gesamthöhe der Bad Street Lamp in Metern", 3.0, 10.0, 5.20
         ),
         "pole_bottom_diameter": BadStreetLampDimensionSpec(
-            "Pfahldicke unten", "Pfahldurchmesser am Standfuß in Metern", 0.07, 0.30, 0.14
+            "Pfahldicke unten", "Pfahldurchmesser am Standfuß in Metern", 0.07, 0.30, 0.145
         ),
         "pole_top_diameter": BadStreetLampDimensionSpec(
-            "Pfahldicke oben", "Pfahldurchmesser am Leuchtenkopf in Metern", 0.05, 0.24, 0.10
+            "Pfahldicke oben", "Pfahldurchmesser am Leuchtenkopf in Metern", 0.05, 0.24, 0.105
         ),
         "base_width": BadStreetLampDimensionSpec(
-            "Standfußbreite", "Maximale Standfußbreite in Metern", 0.16, 0.65, 0.28
+            "Standfußbreite", "Maximale Standfußbreite in Metern", 0.16, 0.65, 0.26
         ),
         "base_height": BadStreetLampDimensionSpec(
-            "Standfußhöhe", "Gesamthöhe des einfachen Standfußes in Metern", 0.08, 0.45, 0.16
+            "Standfußhöhe", "Gesamthöhe des einfachen Standfußes in Metern", 0.08, 0.45, 0.14
         ),
         "straight_height": BadStreetLampDimensionSpec(
-            "Gerade Pfahlhöhe", "Höhe des geraden Pfahlbereichs vor der Kurve in Metern", 2.20, 8.50, 4.35
+            "Gerade Pfahlhöhe", "Höhe des geraden Pfahlbereichs vor der Kurve in Metern", 2.20, 8.50, 4.30
         ),
         "curve_radius": BadStreetLampDimensionSpec(
-            "Kurvenradius", "Nomineller Radius des weich gebogenen oberen Pfahls in Metern", 0.20, 1.50, 0.55
+            "Kurvenradius", "Nomineller Radius des weich gebogenen oberen Pfahls in Metern", 0.20, 1.50, 0.52
         ),
         "horizontal_overhang": BadStreetLampDimensionSpec(
-            "Horizontale Auskragung", "Horizontaler Abstand vom Pfahlzentrum zum Kopfanschluss in Metern", 0.25, 1.80, 0.68
+            "Horizontale Auskragung", "Horizontaler Abstand vom Pfahlzentrum zum Kopfanschluss in Metern", 0.25, 1.80, 0.58
         ),
         "head_length": BadStreetLampDimensionSpec(
-            "Kopflänge", "Länge des schmalen Leuchtenkopfes in Metern", 0.40, 1.60, 0.78
+            "Kopflänge", "Länge des älteren ovalen Metallgehäuses in Metern", 0.35, 1.20, 0.62
         ),
         "head_width": BadStreetLampDimensionSpec(
-            "Kopfbreite", "Maximale Breite des Leuchtenkopfes in Metern", 0.12, 0.48, 0.22
+            "Kopfbreite", "Maximale Breite des älteren Metallgehäuses in Metern", 0.20, 0.60, 0.34
         ),
         "head_height": BadStreetLampDimensionSpec(
-            "Kopfhöhe", "Maximale Bauhöhe des Leuchtenkopfes in Metern", 0.06, 0.28, 0.12
+            "Kopfhöhe", "Bauhöhe des oberen Metallgehäuses in Metern", 0.12, 0.40, 0.20
         ),
-        "light_panel_length": BadStreetLampDimensionSpec(
-            "LED-Panel-Länge", "Länge des Lichtfeldes an der Kopfunterseite in Metern", 0.20, 1.25, 0.55
+        "glass_dome_length": BadStreetLampDimensionSpec(
+            "Glaskuppel-Länge", "Länge der ovalen Glaskuppel an der Unterseite in Metern", 0.18, 0.95, 0.44
         ),
-        "light_panel_width": BadStreetLampDimensionSpec(
-            "LED-Panel-Breite", "Breite des Lichtfeldes an der Kopfunterseite in Metern", 0.06, 0.36, 0.13
+        "glass_dome_height": BadStreetLampDimensionSpec(
+            "Glaskuppel-Höhe", "Sichtbare Tiefe der gewölbten Glaskuppel in Metern", 0.05, 0.28, 0.11
         ),
         "pole_sides": BadStreetLampDimensionSpec(
-            "Pfahlseiten", "Grundlegende Seitenzahl des Pfahlquerschnitts", 8, 32, 14, True
+            "Pfahlseiten", "Grundlegende Seitenzahl des Pfahlquerschnitts", 8, 32, 12, True
         ),
     }
 )
@@ -87,8 +87,8 @@ class BadStreetLampDimensions:
     head_length: float
     head_width: float
     head_height: float
-    light_panel_length: float
-    light_panel_width: float
+    glass_dome_length: float
+    glass_dome_height: float
     pole_sides: int
 
     def __post_init__(self):
@@ -118,10 +118,10 @@ class BadStreetLampDimensions:
         minimum_curve_height = self.curve_radius * 0.55 + self.head_height
         if self.straight_height + minimum_curve_height >= self.total_height:
             raise ValueError("The straight pole and curve leave insufficient head clearance.")
-        if self.light_panel_length > self.head_length * 0.82:
-            raise ValueError("LED panel length cannot exceed 82% of head length.")
-        if self.light_panel_width > self.head_width * 0.82:
-            raise ValueError("LED panel width cannot exceed 82% of head width.")
+        if self.glass_dome_length > self.head_length * 0.82:
+            raise ValueError("Glass dome length cannot exceed 82% of head length.")
+        if self.glass_dome_height > self.head_height * 0.85:
+            raise ValueError("Glass dome height cannot exceed 85% of head height.")
         if self.head_height >= self.total_height * 0.10:
             raise ValueError("The luminaire head is too tall for the selected height.")
 
@@ -168,8 +168,8 @@ class BlenderToolBadStreetLampProperties(bpy.types.PropertyGroup):
     head_length: _length_property("head_length")
     head_width: _length_property("head_width")
     head_height: _length_property("head_height")
-    light_panel_length: _length_property("light_panel_length")
-    light_panel_width: _length_property("light_panel_width")
+    glass_dome_length: _length_property("glass_dome_length")
+    glass_dome_height: _length_property("glass_dome_height")
     pole_sides: IntProperty(
         name=_spec("pole_sides").label,
         description=_spec("pole_sides").description,
@@ -189,4 +189,3 @@ def get_bad_street_lamp_dimensions(context):
     if lamp_properties is None:
         raise RuntimeError("Bad street-lamp settings are not registered.")
     return BadStreetLampDimensions.from_properties(lamp_properties)
-
