@@ -16,6 +16,7 @@ from .bad_street_lamp_properties import BlenderToolBadStreetLampProperties
 from .classic_street_lamp_properties import (
     BlenderToolClassicStreetLampProperties,
 )
+from .rich_street_lamp_properties import BlenderToolRichStreetLampProperties
 
 
 _PRESET_UPDATE_GUARD = "_blendertool_applying_style_preset"
@@ -27,6 +28,7 @@ _PRESET_ITEMS = tuple(
 
 CLASSIC_STREET_LAMP_ASSET_TYPE = "CLASSIC_STREET_LAMP"
 BAD_STREET_LAMP_ASSET_TYPE = "BAD_STREET_LAMP"
+RICH_STREET_LAMP_ASSET_TYPE = "RICH_STREET_LAMP"
 _LAMP_ASSET_TYPE_ITEMS = (
     (
         CLASSIC_STREET_LAMP_ASSET_TYPE,
@@ -37,6 +39,11 @@ _LAMP_ASSET_TYPE_ITEMS = (
         BAD_STREET_LAMP_ASSET_TYPE,
         "Bad Street Lamp",
         "Zeigt Maße und Aktionen der einfachen gebogenen Bad Street Lamp",
+    ),
+    (
+        RICH_STREET_LAMP_ASSET_TYPE,
+        "Rich Street Lamp",
+        "Zeigt Maße und Aktionen der dekorativen Rich Street Lamp",
     ),
 )
 
@@ -219,12 +226,14 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
         type=BlenderToolClassicStreetLampProperties
     )
     bad_street_lamp: PointerProperty(type=BlenderToolBadStreetLampProperties)
+    rich_street_lamp: PointerProperty(type=BlenderToolRichStreetLampProperties)
 
 
 _CLASSES = (
     BlenderToolStyleProperties,
     BlenderToolClassicStreetLampProperties,
     BlenderToolBadStreetLampProperties,
+    BlenderToolRichStreetLampProperties,
     BlenderToolProperties,
 )
 

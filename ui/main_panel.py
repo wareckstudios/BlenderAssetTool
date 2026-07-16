@@ -5,6 +5,7 @@ import bpy
 from ..properties.tool_properties import (
     BAD_STREET_LAMP_ASSET_TYPE,
     CLASSIC_STREET_LAMP_ASSET_TYPE,
+    RICH_STREET_LAMP_ASSET_TYPE,
     SCENE_PROPERTY_NAME,
 )
 
@@ -115,6 +116,8 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
             self._draw_classic_street_lamp(layout, settings.classic_street_lamp)
         elif settings.lamp_asset_type == BAD_STREET_LAMP_ASSET_TYPE:
             self._draw_bad_street_lamp(layout, settings.bad_street_lamp)
+        elif settings.lamp_asset_type == RICH_STREET_LAMP_ASSET_TYPE:
+            self._draw_rich_street_lamp(layout, settings.rich_street_lamp)
         else:
             layout.label(text="Unbekannter Lampentyp", icon="ERROR")
 
@@ -171,5 +174,38 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
         )
         actions.operator(
             "blendertool.regenerate_bad_street_lamp",
+            icon="FILE_REFRESH",
+        )
+
+    @staticmethod
+    def _draw_rich_street_lamp(layout, dimensions):
+        size_box = layout.box()
+        size_box.label(text="Rich Street Lamp – Maße (Meter)")
+        size_box.prop(dimensions, "total_height")
+        size_box.prop(dimensions, "main_shaft_diameter")
+        size_box.prop(dimensions, "lower_pole_diameter")
+        size_box.prop(dimensions, "upper_pole_diameter")
+        size_box.prop(dimensions, "base_width")
+        size_box.prop(dimensions, "base_height")
+        size_box.prop(dimensions, "base_steps")
+        size_box.prop(dimensions, "detail_ring_count")
+        size_box.prop(dimensions, "arm_length")
+        size_box.prop(dimensions, "arm_thickness")
+        size_box.prop(dimensions, "arm_curvature")
+        size_box.prop(dimensions, "support_thickness")
+        size_box.prop(dimensions, "lantern_width")
+        size_box.prop(dimensions, "lantern_height")
+        size_box.prop(dimensions, "lantern_depth")
+        size_box.prop(dimensions, "roof_overhang")
+        size_box.prop(dimensions, "glass_frame_thickness")
+        size_box.prop(dimensions, "pole_sides")
+
+        actions = layout.column(align=True)
+        actions.operator(
+            "blendertool.generate_rich_street_lamp",
+            icon="OUTLINER_OB_LIGHT",
+        )
+        actions.operator(
+            "blendertool.regenerate_rich_street_lamp",
             icon="FILE_REFRESH",
         )

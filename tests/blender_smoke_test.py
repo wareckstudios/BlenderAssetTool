@@ -1,4 +1,4 @@
-"""Headless Blender 4.5 smoke tests for both street-lamp generators.
+"""Headless Blender 4.5 smoke tests for all three street-lamp generators.
 
 Run from the project root with:
     blender --background --factory-startup --python tests/blender_smoke_test.py
@@ -25,11 +25,20 @@ from BlenderTool.generators.classic_street_lamp_generator import (  # noqa: E402
     CLASSIC_STREET_LAMP_GENERATOR_ID,
     resolve_classic_street_lamp_style,
 )
+from BlenderTool.generators.rich_street_lamp_generator import (  # noqa: E402
+    MATERIAL_ROLE_PROPERTY,
+    MATERIAL_ROLES,
+    RICH_STREET_LAMP_GENERATOR_ID,
+    resolve_rich_street_lamp_style,
+)
 from BlenderTool.properties.bad_street_lamp_properties import (  # noqa: E402
     get_bad_street_lamp_dimensions,
 )
 from BlenderTool.properties.classic_street_lamp_properties import (  # noqa: E402
     get_classic_street_lamp_dimensions,
+)
+from BlenderTool.properties.rich_street_lamp_properties import (  # noqa: E402
+    get_rich_street_lamp_dimensions,
 )
 from BlenderTool.properties.tool_properties import (  # noqa: E402
     apply_style_preset,
@@ -74,6 +83,13 @@ def _assert_no_legacy_identifiers():
     sources.append(PROJECT_ROOT / "README.md")
     for source in sources:
         assert not pattern.search(source.read_text(encoding="utf-8")), source
+
+    rich_source = (
+        PROJECT_ROOT / "generators" / "rich_street_lamp_generator.py"
+    ).read_text(encoding="utf-8")
+    assert "GROUNDED_STYLIZED" not in rich_source
+    assert "MORE_REALISTIC" not in rich_source
+    assert "MORE_SIMPLIFIED" not in rich_source
 
 
 def _assert_identity_transform(obj):
@@ -135,6 +151,17 @@ def _validate_asset(generator_id, expected_height, expected_root_name):
     assert abs(min(all_z)) < 1e-6
     assert abs(max(all_z) - expected_height) < 1e-5
     return objects, meshes, root
+
+
+def _validate_rich_material_roles(meshes):
+    roles = {obj.get(MATERIAL_ROLE_PROPERTY) for obj in meshes}
+    assert roles == MATERIAL_ROLES
+    for obj in meshes:
+        assert obj.get(MATERIAL_ROLE_PROPERTY) in MATERIAL_ROLES, obj.name
+    role_by_name = {obj.name: obj.get(MATERIAL_ROLE_PROPERTY) for obj in meshes}
+    assert role_by_name["SM_RichStreetLamp_GlassPanels"] == "GLASS"
+    assert role_by_name["SM_RichStreetLamp_LightSource"] == "LIGHT_SOURCE"
+    assert role_by_name["SM_RichStreetLamp_Base"] == "METAL_PRIMARY"
 
 
 def _test_presets(settings):
@@ -216,7 +243,69 @@ def _test_presets(settings):
         > bad_resolved["GROUNDED_STYLIZED"].curve_segments
         > bad_resolved["MORE_SIMPLIFIED"].curve_segments
     )
-    return classic_metrics, bad_metrics
+
+    rich_metrics = {}
+    rich_resolved = {}
+    rich_xmax = {}
+    for preset in PRESETS:
+        remove_generated_objects()
+        apply_style_preset(settings.style, preset)
+        assert bpy.ops.blendertool.generate_rich_street_lamp() == {"FINISHED"}
+        objects, meshes, root = _validate_asset(
+            RICH_STREET_LAMP_GENERATOR_ID,
+            6.2,
+            "SM_RichStreetLamp_Root",
+        )
+        _validate_rich_material_roles(meshes)
+        rich_metrics[preset] = (
+            len(objects),
+            sum(len(obj.data.vertices) for obj in meshes),
+            int(root["blender_tool_curve_segments"]),
+            int(root["blender_tool_base_steps"]),
+            int(root["blender_tool_detail_ring_count"]),
+        )
+        rich_xmax[preset] = max(
+            vertex.co.x for obj in meshes for vertex in obj.data.vertices
+        )
+        rich_resolved[preset] = resolve_rich_street_lamp_style(
+            get_style_settings(bpy.context),
+            get_rich_street_lamp_dimensions(bpy.context),
+        )
+        names = {obj.name for obj in objects}
+        assert {
+            "SM_RichStreetLamp_Base",
+            "SM_RichStreetLamp_Pole",
+            "SM_RichStreetLamp_Arm",
+            "SM_RichStreetLamp_ArmSupport",
+            "SM_RichStreetLamp_LanternHousing",
+            "SM_RichStreetLamp_GlassPanels",
+            "SM_RichStreetLamp_Roof",
+            "SM_RichStreetLamp_BottomFinial",
+        }.issubset(names) or preset == "MORE_SIMPLIFIED"
+
+    assert len(set(rich_metrics.values())) == 3
+    assert len({round(value, 5) for value in rich_xmax.values()}) == 3
+    assert (
+        rich_resolved["MORE_REALISTIC"].main_shaft_diameter
+        < rich_resolved["GROUNDED_STYLIZED"].main_shaft_diameter
+        < rich_resolved["MORE_SIMPLIFIED"].main_shaft_diameter
+    )
+    assert (
+        rich_resolved["MORE_REALISTIC"].curve_segments
+        > rich_resolved["GROUNDED_STYLIZED"].curve_segments
+        > rich_resolved["MORE_SIMPLIFIED"].curve_segments
+    )
+    assert (
+        rich_resolved["MORE_REALISTIC"].base_steps
+        > rich_resolved["GROUNDED_STYLIZED"].base_steps
+        > rich_resolved["MORE_SIMPLIFIED"].base_steps
+    )
+    assert (
+        rich_resolved["MORE_REALISTIC"].detail_ring_count
+        > rich_resolved["GROUNDED_STYLIZED"].detail_ring_count
+        > rich_resolved["MORE_SIMPLIFIED"].detail_ring_count
+    )
+    return classic_metrics, bad_metrics, rich_metrics
 
 
 def _test_coexistence_and_custom_dimensions(settings):
@@ -224,28 +313,42 @@ def _test_coexistence_and_custom_dimensions(settings):
     apply_style_preset(settings.style, "GROUNDED_STYLIZED")
     assert bpy.ops.blendertool.generate_classic_street_lamp() == {"FINISHED"}
     assert bpy.ops.blendertool.generate_bad_street_lamp() == {"FINISHED"}
+    assert bpy.ops.blendertool.generate_rich_street_lamp() == {"FINISHED"}
 
-    classic_before = {
-        obj.as_pointer()
-        for obj in get_generated_objects(CLASSIC_STREET_LAMP_GENERATOR_ID)
-    }
-    apply_style_preset(settings.style, "MORE_REALISTIC")
-    assert bpy.ops.blendertool.regenerate_bad_street_lamp() == {"FINISHED"}
-    assert {
-        obj.as_pointer()
-        for obj in get_generated_objects(CLASSIC_STREET_LAMP_GENERATOR_ID)
-    } == classic_before
-
-    bad_before = {
-        obj.as_pointer()
-        for obj in get_generated_objects(BAD_STREET_LAMP_GENERATOR_ID)
-    }
-    apply_style_preset(settings.style, "MORE_SIMPLIFIED")
-    assert bpy.ops.blendertool.regenerate_classic_street_lamp() == {"FINISHED"}
-    assert {
-        obj.as_pointer()
-        for obj in get_generated_objects(BAD_STREET_LAMP_GENERATOR_ID)
-    } == bad_before
+    generator_cases = (
+        (
+            CLASSIC_STREET_LAMP_GENERATOR_ID,
+            "blendertool.regenerate_classic_street_lamp",
+        ),
+        (
+            BAD_STREET_LAMP_GENERATOR_ID,
+            "blendertool.regenerate_bad_street_lamp",
+        ),
+        (
+            RICH_STREET_LAMP_GENERATOR_ID,
+            "blendertool.regenerate_rich_street_lamp",
+        ),
+    )
+    for selected_id, operator_id in generator_cases:
+        other_before = {
+            generator_id: {
+                obj.as_pointer()
+                for obj in get_generated_objects(generator_id)
+            }
+            for generator_id, _unused in generator_cases
+            if generator_id != selected_id
+        }
+        apply_style_preset(settings.style, "MORE_REALISTIC")
+        operator = getattr(
+            getattr(bpy.ops, operator_id.split(".")[0]),
+            operator_id.split(".")[1],
+        )
+        assert operator() == {"FINISHED"}
+        for generator_id, pointers in other_before.items():
+            assert {
+                obj.as_pointer()
+                for obj in get_generated_objects(generator_id)
+            } == pointers
 
     classic = settings.classic_street_lamp
     classic_values = {
@@ -298,6 +401,37 @@ def _test_coexistence_and_custom_dimensions(settings):
         "SM_BadStreetLamp_Root",
     )
 
+    rich = settings.rich_street_lamp
+    rich_values = {
+        "total_height": 7.1,
+        "main_shaft_diameter": 0.16,
+        "lower_pole_diameter": 0.28,
+        "upper_pole_diameter": 0.20,
+        "base_width": 0.64,
+        "base_height": 0.68,
+        "base_steps": 5,
+        "detail_ring_count": 6,
+        "arm_length": 1.55,
+        "arm_thickness": 0.12,
+        "arm_curvature": 0.50,
+        "support_thickness": 0.07,
+        "lantern_width": 0.58,
+        "lantern_height": 0.85,
+        "lantern_depth": 0.48,
+        "roof_overhang": 0.10,
+        "glass_frame_thickness": 0.048,
+        "pole_sides": 22,
+    }
+    for name, value in rich_values.items():
+        setattr(rich, name, value)
+    assert bpy.ops.blendertool.regenerate_rich_street_lamp() == {"FINISHED"}
+    _objects, rich_meshes, _root = _validate_asset(
+        RICH_STREET_LAMP_GENERATOR_ID,
+        7.1,
+        "SM_RichStreetLamp_Root",
+    )
+    _validate_rich_material_roles(rich_meshes)
+
 
 def main():
     _assert_no_legacy_identifiers()
@@ -311,6 +445,7 @@ def main():
         assert [item.identifier for item in enum_items] == [
             "CLASSIC_STREET_LAMP",
             "BAD_STREET_LAMP",
+            "RICH_STREET_LAMP",
         ]
         assert not hasattr(settings, "street_lamp")
 
@@ -356,13 +491,38 @@ def main():
         assert not hasattr(bad_defaults, "light_panel_length")
         assert not hasattr(bad_defaults, "light_panel_width")
 
+        rich_defaults = settings.rich_street_lamp
+        expected_rich_defaults = {
+            "total_height": 6.20,
+            "main_shaft_diameter": 0.15,
+            "lower_pole_diameter": 0.25,
+            "upper_pole_diameter": 0.19,
+            "base_width": 0.58,
+            "base_height": 0.62,
+            "base_steps": 4,
+            "detail_ring_count": 4,
+            "arm_length": 1.35,
+            "arm_thickness": 0.11,
+            "arm_curvature": 0.42,
+            "support_thickness": 0.065,
+            "lantern_width": 0.52,
+            "lantern_height": 0.78,
+            "lantern_depth": 0.44,
+            "roof_overhang": 0.09,
+            "glass_frame_thickness": 0.045,
+            "pole_sides": 18,
+        }
+        for name, expected in expected_rich_defaults.items():
+            actual = getattr(rich_defaults, name)
+            assert abs(float(actual) - expected) < 1e-5, (name, actual)
+
         apply_style_preset(settings.style, "GROUNDED_STYLIZED")
         settings.style.geometry_smoothness = 0.71
         assert settings.style.preset_modified
         apply_style_preset(settings.style, "GROUNDED_STYLIZED")
         assert not settings.style.preset_modified
 
-        classic_metrics, bad_metrics = _test_presets(settings)
+        classic_metrics, bad_metrics, rich_metrics = _test_presets(settings)
         _test_coexistence_and_custom_dimensions(settings)
 
         assert bpy.ops.blendertool.generate_test_asset() == {"FINISHED"}
@@ -372,6 +532,7 @@ def main():
 
         print("CLASSIC_METRICS", classic_metrics)
         print("BAD_METRICS", bad_metrics)
+        print("RICH_METRICS", rich_metrics)
         print("BLENDERTOOL_SMOKE_TEST_OK")
     finally:
         BlenderTool.unregister()

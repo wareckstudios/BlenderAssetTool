@@ -1,9 +1,10 @@
 # BlenderTool
 
 BlenderTool ist ein modular erweiterbares Blender-Add-on für prozedurale
-3D-Assets. Version 0.6 enthält das gemeinsame Style-System sowie zwei klar
+3D-Assets. Version 0.7 enthält das gemeinsame Style-System sowie drei klar
 getrennte Straßenlaternen-Generatoren: `ClassicStreetLampGenerator` und
-`BadStreetLampGenerator`. Materialien, Texturen und Exportfunktionen sind
+`BadStreetLampGenerator` sowie `RichStreetLampGenerator`. Materialien,
+Texturen und Exportfunktionen sind
 bewusst noch nicht enthalten.
 
 ## Voraussetzungen und Installation
@@ -22,14 +23,16 @@ Disk...** auswählen und aktivieren.
 
 1. Im 3D-Viewport mit `N` die Sidebar öffnen und **BlenderTool** wählen.
 2. Unter **Style Settings** ein Preset wählen oder Style-Werte anpassen.
-3. Unter **Lamp Generator** zwischen **Classic Street Lamp** und **Bad Street
-   Lamp** wählen.
+3. Unter **Lamp Generator** zwischen **Classic Street Lamp**, **Bad Street
+   Lamp** und **Rich Street Lamp** wählen.
 4. Die typabhängigen Maße einstellen und das Asset erzeugen.
 5. **Regenerate ...** ersetzt nur Assets derselben Generator-ID.
 6. **Erzeugte Assets löschen** entfernt alle verwalteten Objekte aus
    `BlenderTool_Generated`.
 
-Classic und Bad Street Lamp können gleichzeitig in derselben Szene existieren.
+Classic, Bad und Rich Street Lamp können gleichzeitig in derselben Szene
+existieren. Jeder Typ besitzt eine eigene Generator-ID; **Regenerate** ersetzt
+nur den ausgewählten Typ.
 
 ## Gemeinsames Style-System
 
@@ -172,6 +175,89 @@ Von links nach rechts: Grounded Stylized, More Realistic, More Simplified.
 Loft-Auflösung, Kurvensegmente, Anschlusskragen, Metallrand, Pfahlstärke und
 Bevels ausschließlich aus den gemeinsamen Style-Werten.
 
+## RichStreetLampGenerator
+
+Die Rich Street Lamp ist der eigenständige dekorative Lampentyp für ein
+hochwertiges Villenviertel. Die Silhouette orientiert sich an der klassischen
+Referenz unter `docs/references/rich_street_lamp_reference.png`, ergänzt sie
+aber entsprechend der Generatorvorgabe um einen geschwungenen Arm, eine
+sichtbare Stütze und eine hängende Laterne. Der Aufbau bleibt kontrolliert und
+spielgeeignet:
+
+- massiver, mehrfach abgestufter Sockel
+- verstärkte untere und obere Mastzonen mit schlankem Mittelschaft
+- getrennte Zierringe und dekorativer oberer Mastabschluss
+- geschwungener Arm mit sichtbarer Stütze
+- hängende Laterne mit geschlossenem Metallrahmen
+- vier getrennte Glasflächen, pyramidenförmiges Dach und unterer Abschluss
+- zusätzliche Kragen-, Rahmen- und Dachdetails nur bei hohem Detailgrad
+
+Standardmaße:
+
+| Maß | Standardwert |
+|---|---:|
+| Gesamthöhe | 6,20 m |
+| Hauptmast-Durchmesser | 0,15 m |
+| Unterer Mast-Durchmesser | 0,25 m |
+| Oberer Mast-Durchmesser | 0,19 m |
+| Sockelbreite | 0,58 m |
+| Sockelhöhe | 0,62 m |
+| Sockelstufen | 4 |
+| Zierring-Anzahl | 4 |
+| Armlänge | 1,35 m |
+| Armstärke | 0,11 m |
+| Armkrümmung | 0,42 m |
+| Stützenstärke | 0,065 m |
+| Laternenbreite | 0,52 m |
+| Laternenhöhe | 0,78 m |
+| Laternentiefe | 0,44 m |
+| Dachüberstand | 0,09 m |
+| Rahmenstärke | 0,045 m |
+| Mastseiten | 18 |
+
+Erzeugte Kernkomponenten:
+
+- `SM_RichStreetLamp_Root`
+- `SM_RichStreetLamp_Base`
+- `SM_RichStreetLamp_Pole`
+- `SM_RichStreetLamp_DetailRings` (ab mittlerem Detailgrad)
+- `SM_RichStreetLamp_UpperCrown`
+- `SM_RichStreetLamp_Arm`
+- `SM_RichStreetLamp_ArmSupport`
+- `SM_RichStreetLamp_Hanger` (ab mittlerem Detailgrad)
+- `SM_RichStreetLamp_LanternHousing`
+- `SM_RichStreetLamp_GlassPanels`
+- `SM_RichStreetLamp_LightSource`
+- `SM_RichStreetLamp_Roof`
+- `SM_RichStreetLamp_BottomFinial` (ab mittlerem Detailgrad)
+- `SM_RichStreetLamp_ArmCollar` und `SM_RichStreetLamp_RoofTrim` bei hohem
+  Detailgrad
+
+Preset-Unterschiede bei Standardmaßen:
+
+| Preset | Aufbau | Objekte inkl. Root | Vertices | Armsegmente | Sockelstufen | Zierringe |
+|---|---|---:|---:|---:|---:|---:|
+| Grounded Stylized | ausgewogene Proportionen, getrennte Ringe, Hänger und Finial | 13 | 1753 | 18 | 4 | 4 |
+| More Realistic | schlankster Mast, feinste Kurve, Armkragen, mehr Rahmenstreben und Dachtrim | 15 | 2530 | 23 | 5 | 5 |
+| More Simplified | kräftigere Hauptformen, integrierte Kleinteile und gröbere Rundungen | 10 | 898 | 12 | 3 | 3 |
+
+Von links nach rechts: More Simplified, Grounded Stylized, More Realistic.
+
+![Rich Street Lamp – drei Style-Presets](docs/rich_street_lamp_presets.png)
+
+![Rich Street Lamp – Kopfvergleich](docs/rich_street_lamp_heads.png)
+
+`resolve_rich_street_lamp_style()` bildet die gemeinsamen Style-Werte zentral
+auf Mastschlankheit, dekorative Skalierung, Sockelstufen, Zierring-Anzahl,
+Armkrümmung, Rahmenunterteilung, Rundungsauflösung und Bevels ab. Der Generator
+prüft keine Preset-Namen.
+
+Materialien werden noch nicht erzeugt. Alle Rich-Meshobjekte besitzen jedoch
+bereits die Custom Property `blender_tool_material_role` mit genau einer der
+semantischen Rollen `METAL_PRIMARY`, `METAL_DECORATIVE`, `GLASS` oder
+`LIGHT_SOURCE`. Damit kann ein späteres gemeinsames Materialsystem die Teile
+ohne Abhängigkeit von UI oder Objektnamen zuordnen.
+
 ## Architektur und Tests
 
 - `generators/base_generator.py`: gemeinsame Collection-, Style- und
@@ -180,14 +266,16 @@ Bevels ausschließlich aus den gemeinsamen Style-Werten.
   Style-Auflösung.
 - `generators/bad_street_lamp_generator.py`: Bad-Geometrie, Kurven-Sweep,
   Ovalgehäuse und Kuppel-Loft.
-- `properties/`: getrennte validierte Maß-Snapshots beider Lampentypen.
+- `generators/rich_street_lamp_generator.py`: Rich-Geometrie, zentrale
+  Style-Auflösung und semantische Materialrollen.
+- `properties/`: getrennte validierte Maß-Snapshots aller drei Lampentypen.
 - `operators/`: getrennte Generate/Regenerate-Pfade.
 - `ui/`: typabhängige Maße und gemeinsame Style-Einstellungen.
 
-Der Headless-Test prüft Standardwerte, beide Generatoren und Presets,
+Der Headless-Test prüft Standardwerte, alle drei Generatoren und Presets,
 Custom-Maße, Regenerate-Isolation, globale Löschung, Identitätstransformationen,
-Z-Grenzen, offene Kanten, degenerierte Flächen, doppelte Vertices, Normalen und
-positives Volumen:
+gleichzeitige Koexistenz, semantische Rich-Materialrollen, Z-Grenzen, offene
+Kanten, degenerierte Flächen, doppelte Vertices, Normalen und positives Volumen:
 
 ```powershell
 blender --background --factory-startup --python tests/blender_smoke_test.py
@@ -198,6 +286,8 @@ blender --background --factory-startup --python tests/blender_smoke_test.py
 - Ausschließlich Geometrie; keine Materialien, Farben, Emission oder Texturen.
 - Die Glaskuppel ist geometrisch getrennt, besitzt aber noch kein transparentes
   Material.
+- Die Rich-Laterne besitzt getrennte Glas- und Lichtquellen-Meshes sowie
+  Materialrollen, aber noch keine tatsächlichen Materialien oder Emission.
 - Kein Export, keine Collision und keine LODs.
 - Einzelne Bauteile überlappen kontrolliert an ihren Verbindungen und sind
   nicht zu einem einzigen Mesh verschmolzen.

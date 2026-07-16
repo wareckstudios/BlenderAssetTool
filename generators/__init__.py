@@ -3,10 +3,12 @@
 from .base_generator import BaseGenerator
 from .bad_street_lamp_generator import BadStreetLampGenerator
 from .classic_street_lamp_generator import ClassicStreetLampGenerator
+from .rich_street_lamp_generator import RichStreetLampGenerator
 
 
 __all__ = (
     "BadStreetLampGenerator",
     "BaseGenerator",
     "ClassicStreetLampGenerator",
+    "RichStreetLampGenerator",
 )

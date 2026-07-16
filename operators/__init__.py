@@ -12,6 +12,10 @@ from .generate_classic_street_lamp import (
     BLENDERTOOL_OT_regenerate_classic_street_lamp,
 )
 from .generate_test_asset import BLENDERTOOL_OT_generate_test_asset
+from .generate_rich_street_lamp import (
+    BLENDERTOOL_OT_generate_rich_street_lamp,
+    BLENDERTOOL_OT_regenerate_rich_street_lamp,
+)
 from .reset_style_preset import BLENDERTOOL_OT_reset_style_preset
 
 
@@ -23,6 +27,8 @@ _CLASSES = (
     BLENDERTOOL_OT_regenerate_classic_street_lamp,
     BLENDERTOOL_OT_generate_bad_street_lamp,
     BLENDERTOOL_OT_regenerate_bad_street_lamp,
+    BLENDERTOOL_OT_generate_rich_street_lamp,
+    BLENDERTOOL_OT_regenerate_rich_street_lamp,
 )
 
 
