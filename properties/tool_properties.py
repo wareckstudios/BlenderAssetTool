@@ -1,0 +1,263 @@
+"""Blender properties and preset callbacks for BlenderTool styles."""
+
+import bpy
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty
+
+from ..styles.style_config import (
+    DEFAULT_STYLE_PRESET,
+    SCENE_PROPERTY_NAME,
+    STYLE_PARAMETER_NAMES,
+    STYLE_PARAMETER_SPECS,
+    STYLE_PRESETS,
+    get_preset_config,
+    get_style_settings,
+)
+from .bad_street_lamp_properties import BlenderToolBadStreetLampProperties
+from .classic_street_lamp_properties import (
+    BlenderToolClassicStreetLampProperties,
+)
+
+
+_PRESET_UPDATE_GUARD = "_blendertool_applying_style_preset"
+_DEFAULT_CONFIG = get_preset_config(DEFAULT_STYLE_PRESET)
+_PRESET_ITEMS = tuple(
+    (preset.identifier, preset.name, preset.description)
+    for preset in STYLE_PRESETS.values()
+)
+
+CLASSIC_STREET_LAMP_ASSET_TYPE = "CLASSIC_STREET_LAMP"
+BAD_STREET_LAMP_ASSET_TYPE = "BAD_STREET_LAMP"
+_LAMP_ASSET_TYPE_ITEMS = (
+    (
+        CLASSIC_STREET_LAMP_ASSET_TYPE,
+        "Classic Street Lamp",
+        "Zeigt Maße und Aktionen der Classic Street Lamp",
+    ),
+    (
+        BAD_STREET_LAMP_ASSET_TYPE,
+        "Bad Street Lamp",
+        "Zeigt Maße und Aktionen der einfachen gebogenen Bad Street Lamp",
+    ),
+)
+
+
+def _is_applying_preset(style_properties):
+    return bool(style_properties.get(_PRESET_UPDATE_GUARD, False))
+
+
+def _mark_preset_modified(style_properties, _context):
+    if not _is_applying_preset(style_properties):
+        style_properties.preset_modified = True
+
+
+def apply_style_preset(style_properties, preset_identifier=None):
+    """Apply centrally defined preset values to Blender properties."""
+    if style_properties is None:
+        raise ValueError("Style properties are not available.")
+
+    preset_identifier = preset_identifier or style_properties.preset
+    config = get_preset_config(preset_identifier)
+    style_properties[_PRESET_UPDATE_GUARD] = True
+    try:
+        if style_properties.preset != preset_identifier:
+            style_properties.preset = preset_identifier
+        for name in STYLE_PARAMETER_NAMES:
+            setattr(style_properties, name, getattr(config, name))
+        style_properties.preset_modified = False
+    finally:
+        if _PRESET_UPDATE_GUARD in style_properties:
+            del style_properties[_PRESET_UPDATE_GUARD]
+    return config
+
+
+def _apply_selected_preset(style_properties, _context):
+    if not _is_applying_preset(style_properties):
+        apply_style_preset(style_properties, style_properties.preset)
+
+
+def _spec(name):
+    return STYLE_PARAMETER_SPECS[name]
+
+
+class BlenderToolStyleProperties(bpy.types.PropertyGroup):
+    """Editable Blender storage for the shared style configuration."""
+
+    preset: EnumProperty(
+        name="Preset",
+        description="Wendet ein gemeinsames Style-Profil auf alle Werte an",
+        items=_PRESET_ITEMS,
+        default=DEFAULT_STYLE_PRESET,
+        update=_apply_selected_preset,
+    )
+    preset_modified: BoolProperty(
+        name="Preset verändert",
+        description="Mindestens ein Style-Wert weicht vom gewählten Preset ab",
+        default=False,
+        options={"HIDDEN"},
+    )
+    detail_level: FloatProperty(
+        name=_spec("detail_level").label,
+        description=_spec("detail_level").description,
+        min=_spec("detail_level").minimum,
+        max=_spec("detail_level").maximum,
+        default=_DEFAULT_CONFIG.detail_level,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    proportion_realism: FloatProperty(
+        name=_spec("proportion_realism").label,
+        description=_spec("proportion_realism").description,
+        min=_spec("proportion_realism").minimum,
+        max=_spec("proportion_realism").maximum,
+        default=_DEFAULT_CONFIG.proportion_realism,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    shape_exaggeration: FloatProperty(
+        name=_spec("shape_exaggeration").label,
+        description=_spec("shape_exaggeration").description,
+        min=_spec("shape_exaggeration").minimum,
+        max=_spec("shape_exaggeration").maximum,
+        default=_DEFAULT_CONFIG.shape_exaggeration,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    bevel_width: FloatProperty(
+        name=_spec("bevel_width").label,
+        description=_spec("bevel_width").description,
+        min=_spec("bevel_width").minimum,
+        max=_spec("bevel_width").maximum,
+        default=_DEFAULT_CONFIG.bevel_width,
+        subtype="DISTANCE",
+        precision=3,
+        update=_mark_preset_modified,
+    )
+    bevel_segments: IntProperty(
+        name=_spec("bevel_segments").label,
+        description=_spec("bevel_segments").description,
+        min=int(_spec("bevel_segments").minimum),
+        max=int(_spec("bevel_segments").maximum),
+        default=_DEFAULT_CONFIG.bevel_segments,
+        update=_mark_preset_modified,
+    )
+    geometry_smoothness: FloatProperty(
+        name=_spec("geometry_smoothness").label,
+        description=_spec("geometry_smoothness").description,
+        min=_spec("geometry_smoothness").minimum,
+        max=_spec("geometry_smoothness").maximum,
+        default=_DEFAULT_CONFIG.geometry_smoothness,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    polygon_density: FloatProperty(
+        name=_spec("polygon_density").label,
+        description=_spec("polygon_density").description,
+        min=_spec("polygon_density").minimum,
+        max=_spec("polygon_density").maximum,
+        default=_DEFAULT_CONFIG.polygon_density,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    edge_sharpness: FloatProperty(
+        name=_spec("edge_sharpness").label,
+        description=_spec("edge_sharpness").description,
+        min=_spec("edge_sharpness").minimum,
+        max=_spec("edge_sharpness").maximum,
+        default=_DEFAULT_CONFIG.edge_sharpness,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    base_saturation: FloatProperty(
+        name=_spec("base_saturation").label,
+        description=_spec("base_saturation").description,
+        min=_spec("base_saturation").minimum,
+        max=_spec("base_saturation").maximum,
+        default=_DEFAULT_CONFIG.base_saturation,
+        precision=2,
+        update=_mark_preset_modified,
+    )
+    surface_roughness: FloatProperty(
+        name=_spec("surface_roughness").label,
+        description=_spec("surface_roughness").description,
+        min=_spec("surface_roughness").minimum,
+        max=_spec("surface_roughness").maximum,
+        default=_DEFAULT_CONFIG.surface_roughness,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    metallic_strength: FloatProperty(
+        name=_spec("metallic_strength").label,
+        description=_spec("metallic_strength").description,
+        min=_spec("metallic_strength").minimum,
+        max=_spec("metallic_strength").maximum,
+        default=_DEFAULT_CONFIG.metallic_strength,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+    wear_amount: FloatProperty(
+        name=_spec("wear_amount").label,
+        description=_spec("wear_amount").description,
+        min=_spec("wear_amount").minimum,
+        max=_spec("wear_amount").maximum,
+        default=_DEFAULT_CONFIG.wear_amount,
+        subtype="FACTOR",
+        update=_mark_preset_modified,
+    )
+
+
+class BlenderToolProperties(bpy.types.PropertyGroup):
+    """Root property group for all add-on settings."""
+
+    style: PointerProperty(type=BlenderToolStyleProperties)
+    lamp_asset_type: EnumProperty(
+        name="Lampentyp",
+        description="Wählt den zu konfigurierenden Straßenlaternen-Generator",
+        items=_LAMP_ASSET_TYPE_ITEMS,
+        default=CLASSIC_STREET_LAMP_ASSET_TYPE,
+    )
+    classic_street_lamp: PointerProperty(
+        type=BlenderToolClassicStreetLampProperties
+    )
+    bad_street_lamp: PointerProperty(type=BlenderToolBadStreetLampProperties)
+
+
+_CLASSES = (
+    BlenderToolStyleProperties,
+    BlenderToolClassicStreetLampProperties,
+    BlenderToolBadStreetLampProperties,
+    BlenderToolProperties,
+)
+
+
+def get_tool_properties(context):
+    """Return scene-level BlenderTool settings or raise a useful error."""
+    scene = getattr(context, "scene", None)
+    if scene is None:
+        raise RuntimeError("No active Blender scene is available.")
+
+    settings = getattr(scene, SCENE_PROPERTY_NAME, None)
+    if settings is None:
+        raise RuntimeError("BlenderTool settings are not registered on the scene.")
+    return settings
+
+
+def get_style_property_group(context):
+    """Return the editable Blender style properties for UI and operators."""
+    return get_tool_properties(context).style
+
+
+def register():
+    for cls in _CLASSES:
+        bpy.utils.register_class(cls)
+    setattr(
+        bpy.types.Scene,
+        SCENE_PROPERTY_NAME,
+        PointerProperty(type=BlenderToolProperties),
+    )
+
+
+def unregister():
+    if hasattr(bpy.types.Scene, SCENE_PROPERTY_NAME):
+        delattr(bpy.types.Scene, SCENE_PROPERTY_NAME)
+    for cls in reversed(_CLASSES):
+        bpy.utils.unregister_class(cls)

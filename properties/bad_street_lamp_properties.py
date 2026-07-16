@@ -1,0 +1,192 @@
+"""Dimensions and Blender properties for the bad street-lamp generator."""
+
+from dataclasses import dataclass
+import math
+from numbers import Real
+from types import MappingProxyType
+
+import bpy
+from bpy.props import FloatProperty, IntProperty
+
+from ..styles.style_config import SCENE_PROPERTY_NAME
+
+
+@dataclass(frozen=True)
+class BadStreetLampDimensionSpec:
+    """Describe one editable bad street-lamp dimension."""
+
+    label: str
+    description: str
+    minimum: float
+    maximum: float
+    default: float
+    is_integer: bool = False
+
+
+BAD_STREET_LAMP_DIMENSION_SPECS = MappingProxyType(
+    {
+        "total_height": BadStreetLampDimensionSpec(
+            "Gesamthöhe", "Gesamthöhe der Bad Street Lamp in Metern", 3.0, 10.0, 5.20
+        ),
+        "pole_bottom_diameter": BadStreetLampDimensionSpec(
+            "Pfahldicke unten", "Pfahldurchmesser am Standfuß in Metern", 0.07, 0.30, 0.14
+        ),
+        "pole_top_diameter": BadStreetLampDimensionSpec(
+            "Pfahldicke oben", "Pfahldurchmesser am Leuchtenkopf in Metern", 0.05, 0.24, 0.10
+        ),
+        "base_width": BadStreetLampDimensionSpec(
+            "Standfußbreite", "Maximale Standfußbreite in Metern", 0.16, 0.65, 0.28
+        ),
+        "base_height": BadStreetLampDimensionSpec(
+            "Standfußhöhe", "Gesamthöhe des einfachen Standfußes in Metern", 0.08, 0.45, 0.16
+        ),
+        "straight_height": BadStreetLampDimensionSpec(
+            "Gerade Pfahlhöhe", "Höhe des geraden Pfahlbereichs vor der Kurve in Metern", 2.20, 8.50, 4.35
+        ),
+        "curve_radius": BadStreetLampDimensionSpec(
+            "Kurvenradius", "Nomineller Radius des weich gebogenen oberen Pfahls in Metern", 0.20, 1.50, 0.55
+        ),
+        "horizontal_overhang": BadStreetLampDimensionSpec(
+            "Horizontale Auskragung", "Horizontaler Abstand vom Pfahlzentrum zum Kopfanschluss in Metern", 0.25, 1.80, 0.68
+        ),
+        "head_length": BadStreetLampDimensionSpec(
+            "Kopflänge", "Länge des schmalen Leuchtenkopfes in Metern", 0.40, 1.60, 0.78
+        ),
+        "head_width": BadStreetLampDimensionSpec(
+            "Kopfbreite", "Maximale Breite des Leuchtenkopfes in Metern", 0.12, 0.48, 0.22
+        ),
+        "head_height": BadStreetLampDimensionSpec(
+            "Kopfhöhe", "Maximale Bauhöhe des Leuchtenkopfes in Metern", 0.06, 0.28, 0.12
+        ),
+        "light_panel_length": BadStreetLampDimensionSpec(
+            "LED-Panel-Länge", "Länge des Lichtfeldes an der Kopfunterseite in Metern", 0.20, 1.25, 0.55
+        ),
+        "light_panel_width": BadStreetLampDimensionSpec(
+            "LED-Panel-Breite", "Breite des Lichtfeldes an der Kopfunterseite in Metern", 0.06, 0.36, 0.13
+        ),
+        "pole_sides": BadStreetLampDimensionSpec(
+            "Pfahlseiten", "Grundlegende Seitenzahl des Pfahlquerschnitts", 8, 32, 14, True
+        ),
+    }
+)
+BAD_STREET_LAMP_DIMENSION_NAMES = tuple(BAD_STREET_LAMP_DIMENSION_SPECS)
+
+
+@dataclass(frozen=True)
+class BadStreetLampDimensions:
+    """Validated, immutable dimensions for a bad street lamp in meters."""
+
+    total_height: float
+    pole_bottom_diameter: float
+    pole_top_diameter: float
+    base_width: float
+    base_height: float
+    straight_height: float
+    curve_radius: float
+    horizontal_overhang: float
+    head_length: float
+    head_width: float
+    head_height: float
+    light_panel_length: float
+    light_panel_width: float
+    pole_sides: int
+
+    def __post_init__(self):
+        for name, spec in BAD_STREET_LAMP_DIMENSION_SPECS.items():
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, Real):
+                raise TypeError(f"Bad street-lamp value '{name}' must be numeric.")
+            if spec.is_integer and not isinstance(value, int):
+                raise TypeError(f"Bad street-lamp value '{name}' must be an integer.")
+            numeric_value = float(value)
+            if not math.isfinite(numeric_value):
+                raise ValueError(f"Bad street-lamp value '{name}' must be finite.")
+            if not spec.minimum <= numeric_value <= spec.maximum:
+                raise ValueError(
+                    f"Bad street-lamp value '{name}' must be between "
+                    f"{spec.minimum} and {spec.maximum}."
+                )
+
+        if self.pole_top_diameter > self.pole_bottom_diameter:
+            raise ValueError("The upper pole diameter cannot exceed the lower one.")
+        if self.base_width < self.pole_bottom_diameter * 1.45:
+            raise ValueError("The base must be at least 1.45 times the pole diameter.")
+        if self.base_height >= self.total_height * 0.16:
+            raise ValueError("The base is too tall for the selected total height.")
+        if not self.base_height + 1.0 < self.straight_height:
+            raise ValueError("The straight pole section is too short.")
+        minimum_curve_height = self.curve_radius * 0.55 + self.head_height
+        if self.straight_height + minimum_curve_height >= self.total_height:
+            raise ValueError("The straight pole and curve leave insufficient head clearance.")
+        if self.light_panel_length > self.head_length * 0.82:
+            raise ValueError("LED panel length cannot exceed 82% of head length.")
+        if self.light_panel_width > self.head_width * 0.82:
+            raise ValueError("LED panel width cannot exceed 82% of head width.")
+        if self.head_height >= self.total_height * 0.10:
+            raise ValueError("The luminaire head is too tall for the selected height.")
+
+    @classmethod
+    def from_properties(cls, properties):
+        if properties is None:
+            raise ValueError("Bad street-lamp properties are not available.")
+        values = {}
+        for name, spec in BAD_STREET_LAMP_DIMENSION_SPECS.items():
+            value = getattr(properties, name)
+            values[name] = int(value) if spec.is_integer else float(value)
+        return cls(**values)
+
+
+def _spec(name):
+    return BAD_STREET_LAMP_DIMENSION_SPECS[name]
+
+
+def _length_property(name):
+    spec = _spec(name)
+    return FloatProperty(
+        name=spec.label,
+        description=spec.description,
+        min=spec.minimum,
+        max=spec.maximum,
+        default=spec.default,
+        subtype="DISTANCE",
+        unit="LENGTH",
+        precision=3,
+    )
+
+
+class BlenderToolBadStreetLampProperties(bpy.types.PropertyGroup):
+    """Editable dimensions of the inexpensive curved street lamp."""
+
+    total_height: _length_property("total_height")
+    pole_bottom_diameter: _length_property("pole_bottom_diameter")
+    pole_top_diameter: _length_property("pole_top_diameter")
+    base_width: _length_property("base_width")
+    base_height: _length_property("base_height")
+    straight_height: _length_property("straight_height")
+    curve_radius: _length_property("curve_radius")
+    horizontal_overhang: _length_property("horizontal_overhang")
+    head_length: _length_property("head_length")
+    head_width: _length_property("head_width")
+    head_height: _length_property("head_height")
+    light_panel_length: _length_property("light_panel_length")
+    light_panel_width: _length_property("light_panel_width")
+    pole_sides: IntProperty(
+        name=_spec("pole_sides").label,
+        description=_spec("pole_sides").description,
+        min=int(_spec("pole_sides").minimum),
+        max=int(_spec("pole_sides").maximum),
+        default=int(_spec("pole_sides").default),
+    )
+
+
+def get_bad_street_lamp_dimensions(context):
+    """Return a detached bad street-lamp dimension snapshot."""
+    scene = getattr(context, "scene", None)
+    if scene is None:
+        raise RuntimeError("No active Blender scene is available.")
+    tool_properties = getattr(scene, SCENE_PROPERTY_NAME, None)
+    lamp_properties = getattr(tool_properties, "bad_street_lamp", None)
+    if lamp_properties is None:
+        raise RuntimeError("Bad street-lamp settings are not registered.")
+    return BadStreetLampDimensions.from_properties(lamp_properties)
+

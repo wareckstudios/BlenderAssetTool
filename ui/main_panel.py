@@ -1,0 +1,176 @@
+"""Main BlenderTool panel in the 3D Viewport sidebar."""
+
+import bpy
+
+from ..properties.tool_properties import (
+    BAD_STREET_LAMP_ASSET_TYPE,
+    CLASSIC_STREET_LAMP_ASSET_TYPE,
+    SCENE_PROPERTY_NAME,
+)
+
+
+class BLENDERTOOL_PT_main_panel(bpy.types.Panel):
+    """Display the shared BlenderTool controls."""
+
+    bl_idname = "BLENDERTOOL_PT_main_panel"
+    bl_label = "BlenderTool"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "BlenderTool"
+
+    def draw(self, context):
+        layout = self.layout
+        scene = getattr(context, "scene", None)
+        settings = getattr(scene, SCENE_PROPERTY_NAME, None)
+
+        if settings is None:
+            layout.label(text="Einstellungen nicht verfügbar", icon="ERROR")
+            return
+
+        layout.label(text="Werkzeuge")
+        actions = layout.column(align=True)
+        actions.operator("blendertool.generate_test_asset", icon="CUBE")
+        actions.operator("blendertool.delete_generated_assets", icon="TRASH")
+
+
+class BLENDERTOOL_PT_style_settings(bpy.types.Panel):
+    """Display generator-independent style controls as a collapsible section."""
+
+    bl_idname = "BLENDERTOOL_PT_style_settings"
+    bl_label = "Style Settings"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "BlenderTool"
+    bl_parent_id = "BLENDERTOOL_PT_main_panel"
+    bl_order = 0
+
+    def draw(self, context):
+        layout = self.layout
+        scene = getattr(context, "scene", None)
+        settings = getattr(scene, SCENE_PROPERTY_NAME, None)
+
+        if settings is None:
+            layout.label(text="Style-Einstellungen nicht verfügbar", icon="ERROR")
+            return
+
+        style = settings.style
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+
+        preset_box = layout.box()
+        preset_box.prop(style, "preset")
+        if style.preset_modified:
+            modified_row = preset_box.row()
+            modified_row.alert = True
+            modified_row.label(text="Preset verändert", icon="INFO")
+        preset_box.operator("blendertool.reset_style_preset", icon="FILE_REFRESH")
+
+        geometry_box = layout.box()
+        geometry_box.label(text="Form und Geometrie")
+        geometry_box.prop(style, "detail_level")
+        geometry_box.prop(style, "proportion_realism")
+        geometry_box.prop(style, "shape_exaggeration")
+        geometry_box.prop(style, "geometry_smoothness")
+        geometry_box.prop(style, "polygon_density")
+
+        edge_box = layout.box()
+        edge_box.label(text="Kanten")
+        edge_box.prop(style, "bevel_width")
+        edge_box.prop(style, "bevel_segments")
+        edge_box.prop(style, "edge_sharpness")
+
+        surface_box = layout.box()
+        surface_box.label(text="Oberflächenbasis")
+        surface_box.prop(style, "base_saturation")
+        surface_box.prop(style, "surface_roughness")
+        surface_box.prop(style, "metallic_strength")
+        surface_box.prop(style, "wear_amount")
+
+
+class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
+    """Display the selected lamp generator and its dimensions."""
+
+    bl_idname = "BLENDERTOOL_PT_lamp_generator"
+    bl_label = "Lamp Generator"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "BlenderTool"
+    bl_parent_id = "BLENDERTOOL_PT_main_panel"
+    bl_order = 1
+
+    def draw(self, context):
+        layout = self.layout
+        scene = getattr(context, "scene", None)
+        settings = getattr(scene, SCENE_PROPERTY_NAME, None)
+
+        if settings is None:
+            layout.label(text="Lampen-Einstellungen nicht verfügbar", icon="ERROR")
+            return
+
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        layout.prop(settings, "lamp_asset_type", text="Asset Type")
+
+        if settings.lamp_asset_type == CLASSIC_STREET_LAMP_ASSET_TYPE:
+            self._draw_classic_street_lamp(layout, settings.classic_street_lamp)
+        elif settings.lamp_asset_type == BAD_STREET_LAMP_ASSET_TYPE:
+            self._draw_bad_street_lamp(layout, settings.bad_street_lamp)
+        else:
+            layout.label(text="Unbekannter Lampentyp", icon="ERROR")
+
+    @staticmethod
+    def _draw_classic_street_lamp(layout, dimensions):
+        size_box = layout.box()
+        size_box.label(text="Classic Street Lamp – Maße (Meter)")
+        size_box.prop(dimensions, "total_height")
+        size_box.prop(dimensions, "pole_bottom_diameter")
+        size_box.prop(dimensions, "pole_top_diameter")
+        size_box.prop(dimensions, "base_width")
+        size_box.prop(dimensions, "base_height")
+        size_box.prop(dimensions, "head_length")
+        size_box.prop(dimensions, "head_width")
+        size_box.prop(dimensions, "head_height")
+        size_box.prop(dimensions, "head_overhang")
+        size_box.prop(dimensions, "light_panel_length")
+        size_box.prop(dimensions, "light_panel_width")
+        size_box.prop(dimensions, "pole_sides")
+
+        actions = layout.column(align=True)
+        actions.operator(
+            "blendertool.generate_classic_street_lamp",
+            icon="OUTLINER_OB_LIGHT",
+        )
+        actions.operator(
+            "blendertool.regenerate_classic_street_lamp",
+            icon="FILE_REFRESH",
+        )
+
+    @staticmethod
+    def _draw_bad_street_lamp(layout, dimensions):
+        size_box = layout.box()
+        size_box.label(text="Bad Street Lamp – Maße (Meter)")
+        size_box.prop(dimensions, "total_height")
+        size_box.prop(dimensions, "pole_bottom_diameter")
+        size_box.prop(dimensions, "pole_top_diameter")
+        size_box.prop(dimensions, "base_width")
+        size_box.prop(dimensions, "base_height")
+        size_box.prop(dimensions, "straight_height")
+        size_box.prop(dimensions, "curve_radius")
+        size_box.prop(dimensions, "horizontal_overhang")
+        size_box.prop(dimensions, "head_length")
+        size_box.prop(dimensions, "head_width")
+        size_box.prop(dimensions, "head_height")
+        size_box.prop(dimensions, "light_panel_length")
+        size_box.prop(dimensions, "light_panel_width")
+        size_box.prop(dimensions, "pole_sides")
+
+        actions = layout.column(align=True)
+        actions.operator(
+            "blendertool.generate_bad_street_lamp",
+            icon="OUTLINER_OB_LIGHT",
+        )
+        actions.operator(
+            "blendertool.regenerate_bad_street_lamp",
+            icon="FILE_REFRESH",
+        )
+

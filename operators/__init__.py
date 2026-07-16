@@ -1,0 +1,36 @@
+"""Operator registration for BlenderTool."""
+
+import bpy
+
+from .delete_generated_assets import BLENDERTOOL_OT_delete_generated_assets
+from .generate_bad_street_lamp import (
+    BLENDERTOOL_OT_generate_bad_street_lamp,
+    BLENDERTOOL_OT_regenerate_bad_street_lamp,
+)
+from .generate_classic_street_lamp import (
+    BLENDERTOOL_OT_generate_classic_street_lamp,
+    BLENDERTOOL_OT_regenerate_classic_street_lamp,
+)
+from .generate_test_asset import BLENDERTOOL_OT_generate_test_asset
+from .reset_style_preset import BLENDERTOOL_OT_reset_style_preset
+
+
+_CLASSES = (
+    BLENDERTOOL_OT_generate_test_asset,
+    BLENDERTOOL_OT_delete_generated_assets,
+    BLENDERTOOL_OT_reset_style_preset,
+    BLENDERTOOL_OT_generate_classic_street_lamp,
+    BLENDERTOOL_OT_regenerate_classic_street_lamp,
+    BLENDERTOOL_OT_generate_bad_street_lamp,
+    BLENDERTOOL_OT_regenerate_bad_street_lamp,
+)
+
+
+def register():
+    for cls in _CLASSES:
+        bpy.utils.register_class(cls)
+
+
+def unregister():
+    for cls in reversed(_CLASSES):
+        bpy.utils.unregister_class(cls)
