@@ -1,0 +1,158 @@
+"""Blender-side worker that installs and validates exactly one supplied ZIP."""
+
+import importlib.util
+import os
+from pathlib import Path
+import shutil
+import sys
+
+import addon_utils
+import bpy
+
+
+REQUIRED_OPERATOR_IDS = (
+    "blendertool.generate_classic_street_lamp",
+    "blendertool.regenerate_classic_street_lamp",
+    "blendertool.generate_bad_street_lamp",
+    "blendertool.regenerate_bad_street_lamp",
+    "blendertool.generate_rich_street_lamp",
+    "blendertool.regenerate_rich_street_lamp",
+    "blendertool.apply_material_tuning",
+    "blendertool.reset_material_defaults",
+    "blendertool.export_selected_lamp_type",
+    "blendertool.export_all_lamp_types",
+    "blendertool.delete_generated_assets",
+)
+def _arguments():
+    values = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    if len(values) != 1:
+        raise RuntimeError("Expected exactly one installation ZIP after '--'.")
+    return Path(values[0]).resolve()
+
+
+def _assert_isolated_user_paths():
+    expected = {
+        "CONFIG": Path(os.environ["BLENDER_USER_CONFIG"]).resolve(),
+        "SCRIPTS": Path(os.environ["BLENDER_USER_SCRIPTS"]).resolve(),
+        "DATAFILES": Path(os.environ["BLENDER_USER_DATAFILES"]).resolve(),
+        "EXTENSIONS": Path(os.environ["BLENDER_USER_EXTENSIONS"]).resolve(),
+    }
+    actual = {
+        name: Path(bpy.utils.user_resource(name)).resolve()
+        for name in expected
+    }
+    assert actual == expected, (actual, expected)
+    print("ISOLATED_CONFIG", actual["CONFIG"])
+    print("ISOLATED_SCRIPTS", actual["SCRIPTS"])
+    print("ISOLATED_DATAFILES", actual["DATAFILES"])
+    print("ISOLATED_EXTENSIONS", actual["EXTENSIONS"])
+
+
+def _assert_operator_registered(identifier):
+    namespace, operator_name = identifier.split(".", 1)
+    operator = getattr(getattr(bpy.ops, namespace), operator_name)
+    rna_type = operator.get_rna_type()
+    assert rna_type is not None, identifier
+
+
+def main():
+    zip_path = _arguments()
+    assert zip_path.is_file() and zip_path.stat().st_size > 0
+    _assert_isolated_user_paths()
+
+    assert "BlenderTool" not in sys.modules
+    assert importlib.util.find_spec("BlenderTool") is None
+
+    install_result = bpy.ops.preferences.addon_install(
+        filepath=str(zip_path),
+        overwrite=True,
+        enable_on_install=False,
+    )
+    assert install_result == {"FINISHED"}, install_result
+
+    discovered = {
+        module.__name__: module
+        for module in addon_utils.modules(refresh=True)
+    }
+    assert "BlenderTool" in discovered
+    metadata_module = discovered["BlenderTool"]
+    assert metadata_module.bl_info["name"] == "BlenderTool"
+    assert metadata_module.bl_info["version"] == (0, 10, 0)
+
+    installed_init = Path(metadata_module.__file__).resolve()
+    isolated_scripts = Path(os.environ["BLENDER_USER_SCRIPTS"]).resolve()
+    assert installed_init.is_relative_to(isolated_scripts)
+    assert installed_init.name == "__init__.py"
+    assert installed_init.parent.name == "BlenderTool"
+    print("INSTALLED_ADDON_PATH", installed_init.parent)
+
+    errors = []
+    module = addon_utils.enable(
+        "BlenderTool",
+        default_set=False,
+        persistent=False,
+        handle_error=errors.append,
+    )
+    assert module is not None, errors
+    assert not errors, errors
+    assert Path(module.__file__).resolve() == installed_init
+    assert module.bl_info["version"] == (0, 10, 0)
+    assert addon_utils.check("BlenderTool") == (False, True)
+
+    from BlenderTool.export.export_config import BLENDER_TOOL_VERSION
+    from BlenderTool.properties.export_properties import (
+        BlenderToolUnrealExportProperties,
+    )
+    from BlenderTool.properties.tool_properties import BlenderToolProperties
+    from BlenderTool.ui.main_panel import (
+        BLENDERTOOL_PT_main_panel,
+        BLENDERTOOL_PT_unreal_export,
+    )
+    from BlenderTool.version import ADDON_VERSION, ADDON_VERSION_STRING
+
+    registered_classes = (
+        BlenderToolProperties,
+        BlenderToolUnrealExportProperties,
+        BLENDERTOOL_PT_main_panel,
+        BLENDERTOOL_PT_unreal_export,
+    )
+
+    assert ADDON_VERSION == (0, 10, 0)
+    assert ADDON_VERSION_STRING == "0.10.0"
+    assert BLENDER_TOOL_VERSION == "0.10.0"
+    assert hasattr(bpy.types.Scene, "blender_tool")
+    for registered_class in registered_classes:
+        assert registered_class.is_registered, registered_class.__name__
+    for identifier in REQUIRED_OPERATOR_IDS:
+        _assert_operator_registered(identifier)
+
+    disable_result = addon_utils.disable(
+        "BlenderTool",
+        default_set=False,
+        handle_error=errors.append,
+    )
+    assert disable_result is None
+    assert not errors, errors
+    assert addon_utils.check("BlenderTool") == (False, False)
+    assert not hasattr(bpy.types.Scene, "blender_tool")
+    for registered_class in registered_classes:
+        assert not registered_class.is_registered, registered_class.__name__
+
+    installed_package = installed_init.parent
+    isolated_scripts = Path(os.environ["BLENDER_USER_SCRIPTS"]).resolve()
+    assert installed_package.is_relative_to(isolated_scripts / "addons")
+    shutil.rmtree(installed_package)
+    addon_utils.modules(refresh=True)
+    assert not installed_package.exists(), installed_package
+    assert all(module.__name__ != "BlenderTool" for module in addon_utils.modules(refresh=False))
+
+    print("ZIP_ADDON_DISCOVERY_OK")
+    print("ZIP_ADDON_ENABLE_OK")
+    print("ZIP_ADDON_OPERATORS_OK", len(REQUIRED_OPERATOR_IDS))
+    print("ZIP_ADDON_DISABLE_OK")
+    print("ZIP_ADDON_REMOVE_OK")
+    print("BLENDERTOOL_ZIP_BLENDER_TEST_OK")
+
+
+if __name__ == "__main__":
+    main()

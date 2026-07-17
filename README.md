@@ -13,11 +13,36 @@ eine direkte Unreal-Anbindung sind bewusst noch nicht enthalten.
 - Blender 3.6 oder neuer laut Add-on-Metadaten
 - Keine externen Python-Abhängigkeiten
 
-Zur Installation den Projektordner als `BlenderTool.zip` packen. Im Archiv
-muss der Ordner `BlenderTool` liegen, dessen oberste Ebene `__init__.py`,
-`export/`, `generators/`, `materials/`, `operators/`, `properties/`, `styles/`,
-`ui/` und `utils/` enthält. Danach in Blender unter **Edit > Preferences > Add-ons >
-Install from Disk...** auswählen und aktivieren.
+Ein reproduzierbares Installations-ZIP wird aus dem Projektordner erzeugt mit:
+
+```powershell
+python tools/package_addon.py
+```
+
+Das Standardziel ist der zum Quellpaket benachbarte Ordner
+`D:/Programmierung/BlenderTool-dist/BlenderTool-0.10.0.zip`. Ein anderes Ziel
+außerhalb des Add-on-Pakets kann mit `--output` angegeben werden. Das Skript
+verwendet eine feste Runtime-Allowlist und schließt Tests, `.git`, Caches,
+Blender-Arbeitsdateien, frühere ZIPs und lokale Ausgaben aus. Im Archiv liegt
+genau ein oberster Ordner `BlenderTool` mit `__init__.py`, `version.py` und den
+Runtime-Paketen `export/`, `generators/`, `materials/`, `operators/`,
+`properties/`, `styles/`, `ui/` und `utils/`.
+
+Das erzeugte ZIP anschließend in Blender unter **Edit > Preferences > Add-ons
+> Install from Disk...** auswählen und aktivieren.
+
+Das exakte Release-ZIP kann vor der Weitergabe in einer vollständig isolierten
+temporären Blender-Konfiguration geprüft werden:
+
+```powershell
+python tests/zip_installation_test.py `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.10.0.zip `
+  --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
+```
+
+Der Test installiert ausschließlich das angegebene Archiv, prüft Discovery,
+Version, Registrierung und Operatoren, deaktiviert das Add-on und entfernt
+Installation sowie temporäres Benutzerprofil vollständig.
 
 ## Verwendung
 
