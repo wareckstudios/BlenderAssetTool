@@ -1,16 +1,18 @@
 # BlenderTool
 
 BlenderTool ist ein modular erweiterbares Blender-Add-on für prozedurale
-3D-Assets. Version 0.10 enthält das gemeinsame Style- und Materialsystem, einen
-nichtdestruktiven Unreal-FBX-Export sowie drei klar
-getrennte Straßenlaternen-Generatoren: `ClassicStreetLampGenerator` und
-`BadStreetLampGenerator` sowie `RichStreetLampGenerator`. Texturen, LODs und
-eine direkte Unreal-Anbindung sind bewusst noch nicht enthalten.
+3D-Assets. Version 0.11 ergänzt ein generisches, registrierungsbasiertes
+Asset-Framework mit gemeinsamem Lifecycle, stabilen Instanzmetadaten und lokal
+beschriebenen UI-, Material-, Collision- und Exportfähigkeiten. Die drei
+vorhandenen Straßenlaternen-Generatoren `ClassicStreetLampGenerator`,
+`BadStreetLampGenerator` und `RichStreetLampGenerator` sind vollständig darauf
+migriert. Texturen, LODs, neue sichtbare Asset-Typen und eine direkte
+Unreal-Anbindung sind bewusst noch nicht enthalten.
 
 ## Voraussetzungen und Installation
 
 - Getestet mit Blender 4.5.1 LTS
-- Blender 3.6 oder neuer laut Add-on-Metadaten
+- Blender 4.5.1 LTS laut Add-on-Metadaten
 - Keine externen Python-Abhängigkeiten
 
 Ein reproduzierbares Installations-ZIP wird aus dem Projektordner erzeugt mit:
@@ -20,12 +22,13 @@ python tools/package_addon.py
 ```
 
 Das Standardziel ist der zum Quellpaket benachbarte Ordner
-`D:/Programmierung/BlenderTool-dist/BlenderTool-0.10.0.zip`. Ein anderes Ziel
+`D:/Programmierung/BlenderTool-dist/BlenderTool-0.11.0.zip`. Ein anderes Ziel
 außerhalb des Add-on-Pakets kann mit `--output` angegeben werden. Das Skript
-verwendet eine feste Runtime-Allowlist und schließt Tests, `.git`, Caches,
+verwendet eine feste Allowlist und schließt Tests, `.git`, Caches,
 Blender-Arbeitsdateien, frühere ZIPs und lokale Ausgaben aus. Im Archiv liegt
-genau ein oberster Ordner `BlenderTool` mit `__init__.py`, `version.py` und den
-Runtime-Paketen `export/`, `generators/`, `materials/`, `operators/`,
+genau ein oberster Ordner `BlenderTool` mit `__init__.py`, `version.py`, den
+Markdown-Entwicklerdokumenten unter `docs/` und den
+Runtime-Paketen `assets/`, `export/`, `generators/`, `materials/`, `operators/`,
 `properties/`, `styles/`, `ui/` und `utils/`.
 
 Das erzeugte ZIP anschließend in Blender unter **Edit > Preferences > Add-ons
@@ -36,7 +39,7 @@ temporären Blender-Konfiguration geprüft werden:
 
 ```powershell
 python tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.10.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.11.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```
 
@@ -51,7 +54,8 @@ Installation sowie temporäres Benutzerprofil vollständig.
 3. Unter **Lamp Generator** zwischen **Classic Street Lamp**, **Bad Street
    Lamp** und **Rich Street Lamp** wählen.
 4. Die typabhängigen Maße einstellen und das Asset erzeugen.
-5. **Regenerate ...** ersetzt nur Assets derselben Generator-ID.
+5. **Regenerate ...** ersetzt die ausgewählte oder einzige Instanz dieses
+   Asset-Typs und lässt gleichartige sowie andere Instanzen unverändert.
 6. Unter **Material Tuning** kleine typabhängige Abweichungen einstellen und
    mit **Apply Material Tuning** ohne Geometrieneuerzeugung anwenden.
 7. **Reset Material Defaults** stellt das ausgewählte Profil wieder her.
@@ -61,8 +65,31 @@ Installation sowie temporäres Benutzerprofil vollständig.
    prüfen und den ausgewählten Typ oder alle drei Lampentypen exportieren.
 
 Classic, Bad und Rich Street Lamp können gleichzeitig in derselben Szene
-existieren. Jeder Typ besitzt eine eigene Generator-ID; **Regenerate** ersetzt
-nur den ausgewählten Typ.
+existieren. Jeder Typ besitzt eine stabile Asset-ID, jede konkrete Instanz eine
+UUID. Bei mehreren Instanzen desselben Typs muss die gewünschte Instanz vor
+**Regenerate** im Viewport ausgewählt sein.
+
+## Generisches Asset-Framework
+
+Jeder aktive Typ ist als immutable `AssetDefinition` registriert. Die
+Definition beschreibt ID, Anzeigename, Kategorie, Generatorfactory, Varianten,
+Style-Presets, Parameter, UI-Metadaten, Materialrollen/-profil, Collision,
+Merge, Export, Manifest, Validierungsregeln und Capabilities. UI, Lifecycle,
+Collision und Export fragen diese zentrale Registry ab; neue Typen benötigen
+keine parallelen ID-Mappings oder `if`/`elif`-Ketten.
+
+`BaseGenerator` übernimmt Generate, isoliertes Regenerate, Delete, Validierung,
+Komponentenermittlung und temporäres Cleanup. Generatoren implementieren nur
+`build_asset()` und ihre konkrete Geometrie. Ownership wird durch Custom
+Properties mit Asset-ID, Variante, Instanz-UUID, Komponenten-, Export- und
+Collisionrolle sowie Generatorversion ausgedrückt. Die alten 0.10-Felder
+bleiben für bestehende Szenen erhalten und werden bei Bedarf defensiv ergänzt.
+
+Die vollständige Entwickleranleitung steht in
+[`docs/ADDING_NEW_ASSET.md`](docs/ADDING_NEW_ASSET.md), die Ausbauplanung in
+[`docs/ASSET_PIPELINE_ROADMAP.md`](docs/ASSET_PIPELINE_ROADMAP.md) und die
+Bestandsanalyse in
+[`docs/ARCHITECTURE_ANALYSIS_0.11.md`](docs/ARCHITECTURE_ANALYSIS_0.11.md).
 
 ## Gemeinsames Style-System
 
@@ -365,9 +392,9 @@ Basis und semantische Vorbereitung, nicht als Unreal-Materialimplementierung.
 ## Nichtdestruktiver Unreal-Export
 
 Der einklappbare Bereich **Unreal Export** exportiert ausschließlich verwaltete
-Assets der Generator-IDs `classic_street_lamp`, `bad_street_lamp` und
-`rich_street_lamp`. Fremde oder manuell ausgewählte Blender-Objekte werden
-nicht berücksichtigt.
+Registry-Einträge mit der Capability `unreal_fbx_export`. In 0.11 sind dies
+`classic_street_lamp`, `bad_street_lamp` und `rich_street_lamp`. Fremde oder
+manuell ausgewählte Blender-Objekte werden nicht berücksichtigt.
 
 ### Verwendung und empfohlene Optionen
 
@@ -456,7 +483,7 @@ temporären Kopien angewendet werden.
 
 ### Simple Collision
 
-Collision ist in Version 0.10 nur zusammen mit **Merge Components** vorgesehen.
+Collision ist in Version 0.11 weiterhin nur zusammen mit **Merge Components** vorgesehen.
 Die Option erzeugt wenige geschlossene, konvexe und materiallose Primitive:
 
 - Classic: Sockel, Pfahl und Lampenkopf
@@ -478,6 +505,8 @@ Instances aufgebaut und den erhaltenen Slots zugewiesen werden.
 Das optionale Manifest enthält mindestens:
 
 - Assetname, Generator-ID und BlenderTool-Version
+- stabile Asset-ID, Anzeigename, Kategorie, Variante und Instanz-UUID
+- registrierte Capabilities und asset-spezifische Manifest-Metadaten
 - tatsächliche Breite, Tiefe und Höhe in Metern
 - Merge- und Collision-Status
 - Materialnamen und semantische Rollen
@@ -502,8 +531,17 @@ Vorbereitung einer späteren Unreal-Integration.
 
 ## Architektur und Tests
 
-- `generators/base_generator.py`: gemeinsame Collection-, Style- und
-  Kennzeichnungsbasis.
+- `assets/model.py`: immutable Asset-, Parameter-, Varianten-, UI-, Collision-,
+  Merge- und Exportverträge.
+- `assets/registry.py`: validierende zentrale Registry.
+- `assets/builtin_assets.py`: vollständige lokale Definitionen der drei
+  migrierten Lampen.
+- `assets/metadata.py` und `assets/naming.py`: Ownership, UUID-Migration und
+  zentrale Namensregeln.
+- `generators/base_generator.py`: gemeinsamer Lifecycle für Generate,
+  Regenerate, Delete, Validierung, Komponenten und Cleanup.
+- `generators/asset_generator_template.py`: absichtlich nicht registrierte
+  Vorlage für neue Asset-Typen.
 - `generators/classic_street_lamp_generator.py`: Classic-Geometrie und
   Style-Auflösung.
 - `generators/bad_street_lamp_generator.py`: Bad-Geometrie, Kurven-Sweep,
@@ -522,8 +560,8 @@ Vorbereitung einer späteren Unreal-Integration.
   und zentrale Wertebereiche.
 - `properties/material_tuning_properties.py`: getrennte Blender-Speicherwerte
   für Classic, Bad und Rich.
-- `export/export_config.py`: unterstützte Generator-IDs, Assetnamen,
-  validierter Snapshot und zentrale Unreal-FBX-Einstellungen.
+- `export/export_config.py`: registry-gesteuerte Assetnamen, validierter
+  Snapshot und zentrale Unreal-FBX-Einstellungen.
 - `export/export_preparation.py`: Root-relative Kopien, Modifier-Auswertung,
   Transform-Normalisierung, Merge und garantierte temporäre Bereinigung.
 - `export/collision_generation.py`: einfache konvexe UCX-Primitiven.
@@ -533,10 +571,13 @@ Vorbereitung einer späteren Unreal-Integration.
 - `properties/export_properties.py`: UI-Speicher und unveränderlicher
   Exportkonfigurations-Snapshot.
 - `properties/`: getrennte validierte Maß-Snapshots aller drei Lampentypen.
-- `operators/`: Generate/Regenerate, Material-Tuning und die beiden
-  Unreal-Exportaktionen.
-- `ui/`: typabhängige Maße, gemeinsame Style-Einstellungen und einklappbares
-  Material-Tuning sowie Unreal Export.
+- `operators/asset_lifecycle.py` und `operators/generic_asset.py`: gemeinsamer
+  Dispatch und generische Aktionen; die bisherigen Lampen-Operator-IDs bleiben
+  als Kompatibilitätsadapter erhalten.
+- `ui/`: registry-gesteuerte Maße/Aktionen, gemeinsame Style-Einstellungen und
+  einklappbares Material-Tuning sowie Unreal Export.
+- `tests/asset_framework_test.py`: Registry, Reload, Pflichtmetadaten,
+  Instanzisolation, wiederholtes Regenerate/Delete und Cleanup.
 - `tests/unreal_export_smoke.py`: Unverändertheits-, Merge-, Batch-, Fehler-
   und Dateitests.
 - `tests/fbx_roundtrip_test.py`: Reimport in eine eigenständige saubere
@@ -556,6 +597,7 @@ drei Lampentypen geprüft:
 
 ```powershell
 blender --background --factory-startup --python tests/addon_installation_test.py
+blender --background --factory-startup --python tests/asset_framework_test.py
 blender --background --factory-startup --python tests/blender_smoke_test.py
 ```
 
@@ -575,8 +617,9 @@ vollständige Add-on über `addon_utils.enable()` beziehungsweise `disable()`.
 - Keine LOD-Erzeugung; Collision besteht bewusst nur aus wenigen groben,
   konvexen UCX-Primitiven.
 - Simple Collision wird nur bei aktiviertem Merge Components unterstützt.
-- Der Export verarbeitet ausschließlich die drei unterstützten
-  BlenderTool-Generator-IDs, keine beliebigen fremden Szenenobjekte.
+- Der Export verarbeitet ausschließlich registrierte Assets mit der Capability
+  `unreal_fbx_export`; in 0.11 sind dies die drei Straßenlaternen. Fremde
+  Szenenobjekte werden nicht verarbeitet.
 - Der Komponentenmodus erzeugt mehrere Objekte in einer FBX-Datei; die genaue
   Aufteilung in Unreal hängt von dessen Importoption **Combine Meshes** ab.
 - Einzelne Bauteile überlappen kontrolliert an ihren Verbindungen und sind

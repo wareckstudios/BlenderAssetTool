@@ -2,10 +2,13 @@
 
 import bpy
 
-
-GENERATED_COLLECTION_NAME = "BlenderTool_Generated"
-GENERATED_OBJECT_TAG = "blender_tool_generated"
-GENERATED_GENERATOR_TAG = "blender_tool_generator"
+from ..assets.metadata import (
+    GENERATED_GENERATOR_TAG,
+    GENERATED_OBJECT_TAG,
+    INSTANCE_ID_PROPERTY,
+    object_asset_id,
+)
+from ..assets.naming import GENERATED_COLLECTION_NAME
 
 
 def _collection_in_tree(root_collection, target_collection):
@@ -25,6 +28,8 @@ def get_or_create_generated_collection(scene):
     collection = bpy.data.collections.get(GENERATED_COLLECTION_NAME)
     if collection is None:
         collection = bpy.data.collections.new(GENERATED_COLLECTION_NAME)
+    collection["blender_tool_managed_collection"] = True
+    collection["blender_tool_storage_layout"] = "FLAT_COMPATIBLE_0_11"
 
     if not _collection_in_tree(scene.collection, collection):
         scene.collection.children.link(collection)
@@ -32,20 +37,35 @@ def get_or_create_generated_collection(scene):
     return collection
 
 
-def get_generated_objects(generator_id=None):
-    """Return managed objects, optionally restricted to one generator."""
+def get_generated_objects(generator_id=None, instance_id=None):
+    """Return managed objects by metadata, with legacy generator-ID fallback."""
     collection = bpy.data.collections.get(GENERATED_COLLECTION_NAME)
     if collection is None:
         return []
 
     objects = []
-    for obj in collection.objects:
+    for obj in collection.all_objects:
         if not bool(obj.get(GENERATED_OBJECT_TAG, False)):
             continue
-        if generator_id is not None and obj.get(GENERATED_GENERATOR_TAG) != generator_id:
+        if generator_id is not None and object_asset_id(obj) != generator_id:
+            continue
+        if instance_id is not None and obj.get(INSTANCE_ID_PROPERTY) != instance_id:
             continue
         objects.append(obj)
     return objects
+
+
+def get_generated_instances(generator_id=None):
+    """Group managed objects by stable instance ID for lifecycle operations."""
+    instances = {}
+    for obj in get_generated_objects(generator_id):
+        instance_id = obj.get(INSTANCE_ID_PROPERTY)
+        if instance_id:
+            instances.setdefault(instance_id, []).append(obj)
+    return {
+        instance_id: tuple(objects)
+        for instance_id, objects in sorted(instances.items())
+    }
 
 
 def remove_objects(objects):
@@ -65,6 +85,6 @@ def remove_objects(objects):
     return removed_count
 
 
-def remove_generated_objects(generator_id=None):
-    """Remove all managed objects or only those of one generator."""
-    return remove_objects(get_generated_objects(generator_id))
+def remove_generated_objects(generator_id=None, instance_id=None):
+    """Remove managed objects, optionally restricted to one asset instance."""
+    return remove_objects(get_generated_objects(generator_id, instance_id))

@@ -944,7 +944,7 @@ def _test_coexistence_and_custom_dimensions(settings):
 
 def main():
     _assert_no_legacy_identifiers()
-    assert BlenderTool.bl_info["version"] == (0, 10, 0)
+    assert BlenderTool.bl_info["version"] == (0, 11, 0)
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
 

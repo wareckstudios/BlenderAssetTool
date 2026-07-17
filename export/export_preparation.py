@@ -8,16 +8,26 @@ import uuid
 import bpy
 from mathutils import Matrix
 
+from ..assets.metadata import (
+    ASSET_VARIANT_PROPERTY,
+    COLLISION_ROLE_NONE,
+    COLLISION_ROLE_PROPERTY,
+    COMPONENT_ROLE_PROPERTY,
+    EXPORT_ROLE_PROPERTY,
+    EXPORT_ROLE_VISIBLE,
+    INSTANCE_ID_PROPERTY,
+    apply_object_metadata,
+    migrate_legacy_hierarchy,
+    object_asset_id,
+)
+from ..assets.naming import TEMP_COLLECTION_PREFIX
 from ..materials.material_roles import MATERIAL_ROLE_PROPERTY
 from ..utils.collection_utils import (
-    GENERATED_GENERATOR_TAG,
-    GENERATED_OBJECT_TAG,
     get_generated_objects,
 )
 from .export_config import UnrealExportValidationError, get_asset_export_spec
 
 
-TEMP_COLLECTION_PREFIX = "__BlenderTool_ExportTemp_"
 EXPORT_ASSET_PROPERTY = "blender_tool_export_asset"
 EXPORT_COLLISION_PROPERTY = "blender_tool_export_collision"
 
@@ -30,6 +40,9 @@ class PreparedComponent:
     source_name: str
     export_object: object
     material_role: str | None
+    component_role: str
+    export_role: str
+    collision_role: str
     vertex_count: int
     polygon_count: int
     material_names: tuple
@@ -38,6 +51,9 @@ class PreparedComponent:
         return {
             "name": self.source_name,
             "material_role": self.material_role,
+            "component_role": self.component_role,
+            "export_role": self.export_role,
+            "collision_role": self.collision_role,
             "materials": list(self.material_names),
             "vertices": self.vertex_count,
             "polygons": self.polygon_count,
@@ -118,13 +134,15 @@ def _find_source_asset(generator_id):
         obj
         for obj in managed_objects
         if obj.type == "EMPTY"
-        and obj.get("blender_tool_asset_type") == generator_id
+        and object_asset_id(obj) == generator_id
     ]
     if not roots:
         spec = get_asset_export_spec(generator_id)
         raise UnrealExportValidationError(
             f"{spec.label} wurde noch nicht erzeugt."
         )
+    for root in roots:
+        migrate_legacy_hierarchy(root, asset_id=generator_id)
     if len(roots) != 1:
         raise UnrealExportValidationError(
             f"Für '{generator_id}' wurden mehrere Asset-Roots gefunden; "
@@ -134,7 +152,11 @@ def _find_source_asset(generator_id):
     components = [
         obj
         for obj in managed_objects
-        if obj.type == "MESH" and obj.parent is root and not obj.hide_render
+        if obj.type == "MESH"
+        and obj.parent is root
+        and obj.get(INSTANCE_ID_PROPERTY) == root.get(INSTANCE_ID_PROPERTY)
+        and obj.get(EXPORT_ROLE_PROPERTY, EXPORT_ROLE_VISIBLE) == EXPORT_ROLE_VISIBLE
+        and not obj.hide_render
     ]
     if not components:
         raise UnrealExportValidationError(
@@ -194,6 +216,16 @@ def _copy_component(source, root, collection, token, index):
         duplicate.hide_render = False
         duplicate.hide_set(False)
         collection.objects.link(duplicate)
+        apply_object_metadata(
+            duplicate,
+            asset_id=object_asset_id(source),
+            variant=source.get(ASSET_VARIANT_PROPERTY, "default"),
+            instance_id=source[INSTANCE_ID_PROPERTY],
+            component_role=source.get(COMPONENT_ROLE_PROPERTY, "COMPONENT"),
+            export_role=source.get(EXPORT_ROLE_PROPERTY, EXPORT_ROLE_VISIBLE),
+            collision_role=source.get(COLLISION_ROLE_PROPERTY, COLLISION_ROLE_NONE),
+            temporary=True,
+        )
         return duplicate
     except Exception:
         if duplicate is not None and bpy.data.objects.get(duplicate.name) is duplicate:
@@ -280,8 +312,15 @@ def _merge_components(prepared, token):
         merged_object.matrix_world = Matrix.Identity(4)
         for key in prepared.source_root.keys():
             merged_object[key] = prepared.source_root[key]
-        merged_object[GENERATED_OBJECT_TAG] = True
-        merged_object[GENERATED_GENERATOR_TAG] = prepared.spec.generator_id
+        apply_object_metadata(
+            merged_object,
+            asset_id=prepared.spec.generator_id,
+            variant=prepared.source_root.get(ASSET_VARIANT_PROPERTY, "default"),
+            instance_id=prepared.source_root[INSTANCE_ID_PROPERTY],
+            component_role="MERGED_EXPORT",
+            export_role=EXPORT_ROLE_VISIBLE,
+            temporary=True,
+        )
         merged_object[EXPORT_ASSET_PROPERTY] = prepared.spec.asset_name
         roles = sorted(
             {
@@ -340,6 +379,9 @@ def prepare_asset(context, generator_id, config):
                     source_name=source.name,
                     export_object=duplicate,
                     material_role=source.get(MATERIAL_ROLE_PROPERTY),
+                    component_role=source.get(COMPONENT_ROLE_PROPERTY, "COMPONENT"),
+                    export_role=source.get(EXPORT_ROLE_PROPERTY, EXPORT_ROLE_VISIBLE),
+                    collision_role=source.get(COLLISION_ROLE_PROPERTY, COLLISION_ROLE_NONE),
                     vertex_count=0,
                     polygon_count=0,
                     material_names=(),

@@ -1,8 +1,9 @@
 """Build and audit a deterministic BlenderTool installation ZIP.
 
 The archive contains one top-level ``BlenderTool`` package and only files
-required at runtime plus the README. Development tools, tests, repository data,
-rendered documentation, caches, and local outputs are excluded by construction.
+required at runtime plus the README and explicit Markdown developer guides.
+Development tools, tests, repository data, rendered images, caches, and local
+outputs are excluded by construction.
 """
 
 import argparse
@@ -16,6 +17,7 @@ import zipfile
 SOURCE_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_DIRECTORY = "BlenderTool"
 RUNTIME_DIRECTORIES = (
+    "assets",
     "export",
     "generators",
     "materials",
@@ -26,6 +28,12 @@ RUNTIME_DIRECTORIES = (
     "utils",
 )
 RUNTIME_ROOT_FILES = ("__init__.py", "version.py", "README.md")
+RUNTIME_DOCUMENTATION_FILES = (
+    "docs/ADDING_NEW_ASSET.md",
+    "docs/ARCHITECTURE_ANALYSIS_0.11.md",
+    "docs/ASSET_PIPELINE_ROADMAP.md",
+    "docs/RELEASE_NOTES_0.11.0.md",
+)
 FIXED_ZIP_TIMESTAMP = (2020, 1, 1, 0, 0, 0)
 
 
@@ -74,6 +82,12 @@ def runtime_source_files(source_root=SOURCE_ROOT):
         path = root / relative_name
         if not path.is_file():
             raise PackageValidationError(f"Erforderliche Datei fehlt: {path}")
+        files.append(path)
+
+    for relative_name in RUNTIME_DOCUMENTATION_FILES:
+        path = root / relative_name
+        if not path.is_file():
+            raise PackageValidationError(f"Erforderliche Dokumentation fehlt: {path}")
         files.append(path)
 
     for directory_name in RUNTIME_DIRECTORIES:
@@ -199,7 +213,7 @@ def audit_archive(archive_path, source_root=SOURCE_ROOT):
 
         archived_init = archive.read(f"{PACKAGE_DIRECTORY}/__init__.py").decode("utf-8")
         archived_info = _bl_info_from_source(archived_init)
-        if archived_info.get("version") != (0, 10, 0):
+        if archived_info.get("version") != (0, 11, 0):
             raise PackageValidationError(
                 f"Unerwartete ZIP-Version: {archived_info.get('version')!r}"
             )

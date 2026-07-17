@@ -1,0 +1,548 @@
+# Einen neuen Asset-Typ ergänzen
+
+## Überblick
+
+BlenderTool 0.11 besitzt ein registrierungsbasiertes Asset-Framework. Ein
+Asset-Typ liefert seine Geometrie selbst, beschreibt aber Parameter, Varianten,
+Materialrollen, Collision, Merge, Export, Manifest und UI in genau einer
+`AssetDefinition`. Die gemeinsame Infrastruktur übernimmt Registrierung,
+Validierung des Vertrags, Generate/Regenerate/Delete, Ownership-Metadaten,
+UI-Darstellung, temporäre Exportkopien, Merge, Manifest und Cleanup.
+
+Die drei ausgelieferten Typen `classic_street_lamp`, `bad_street_lamp` und
+`rich_street_lamp` sind Referenzimplementierungen. Das kopierbare, absichtlich
+nicht registrierte Gerüst liegt in
+`generators/asset_generator_template.py`.
+
+## Reale Architektur
+
+Die für Erweiterungen relevanten Dateien sind:
+
+- `assets/model.py`: unveränderliche Verträge (`AssetDefinition`, Parameter,
+  Varianten, UI-, Collision-, Merge- und Exportbeschreibung).
+- `assets/registry.py`: zentrale `AssetRegistry` und der Prozess-Singleton
+  `ASSET_REGISTRY`.
+- `assets/builtin_assets.py`: lokale Definitionen der drei mitgelieferten
+  Asset-Typen und die Bootstrap-Liste.
+- `assets/metadata.py`: Custom-Property-Vertrag, UUIDs und defensive Migration
+  alter 0.10-Hierarchien.
+- `assets/naming.py`: kanonische Objekt-, Collection- und Exportnamen.
+- `generators/base_generator.py`: gemeinsamer Generator- und
+  Lebenszyklusvertrag.
+- `operators/asset_lifecycle.py`: Blender-unabhängige Dispatch-Funktionen für
+  registrierte Generatoren.
+- `operators/generic_asset.py`: generische Blender-Operatoren für neue Typen.
+- `properties/tool_properties.py`: robuste hybride Property-Registrierung. Die
+  Registry liefert die UI; Blender-`PropertyGroup`-Klassen bleiben statisch.
+- `ui/main_panel.py`: zeichnet Parameter und Aktionen aus der Definition.
+- `export/export_preparation.py`: Ownership-basierte Quellsuche,
+  nichtdestruktive Kopien, Merge und garantiertes Cleanup.
+- `export/collision_generation.py`: gemeinsame Primitive und Aufruf der lokal
+  registrierten Collision-Strategie.
+- `export/export_config.py`, `export/fbx_exporter.py` und
+  `export/manifest_writer.py`: registry-gesteuerte Namen, Batchliste und
+  Manifestdaten.
+- `tests/asset_framework_test.py`: Registry-, Metadaten- und
+  Lebenszyklusreferenz.
+
+Beim Aktivieren ruft `BlenderTool.register()` zuerst
+`bootstrap_builtin_assets()` auf. Die Registry wird atomar ersetzt und danach
+werden Properties, Operatoren und UI registriert. Beim Deaktivieren wird die
+Registry geleert. Dadurch bleiben Enable, Disable und Modul-Reload
+deterministisch.
+
+## Zentrale Begriffe
+
+Asset-Typ
+: Stabile Produktdefinition wie `classic_street_lamp`. Die `asset_id` ist ein
+  technischer Vertrag und wird nach Veröffentlichung nicht umbenannt.
+
+Variante
+: Diskrete, asset-spezifische Konstruktionsform innerhalb eines Asset-Typs.
+  Jede Definition besitzt mindestens `default`. Eine Variante ist kein
+  Style-Preset.
+
+Style-Preset
+: Gemeinsame Wertebasis aus `styles/style_config.py`, beispielsweise
+  `GROUNDED_STYLIZED`. Generatoren werten die Werte des `StyleConfig` aus und
+  prüfen keine Preset-Namen.
+
+Instanz
+: Ein konkretes, erzeugtes Asset in einer Szene. Jede Instanz besitzt eine
+  UUID in `blender_tool_instance_id`. Mehrere Instanzen desselben Typs dürfen
+  parallel existieren.
+
+Komponente
+: Ein sichtbares Mesh oder Hilfsobjekt unter dem Root einer Instanz. Die
+  semantische Rolle steht in `blender_tool_component_role`; Material-, Export-
+  und Collision-Rollen sind davon getrennt.
+
+Preset und Variante dürfen nicht als Synonyme verwendet werden: Das Preset
+steuert generatorübergreifende Stilwerte, die Variante wählt einen diskreten
+Aufbau des konkreten Asset-Typs.
+
+## Schritt für Schritt
+
+### 1. Asset-ID festlegen
+
+Die ID verwendet ausschließlich Kleinbuchstaben, Ziffern und Unterstriche,
+beginnt mit einem Buchstaben und bleibt dauerhaft stabil, zum Beispiel
+`park_bench`. Vor dem Festlegen mit
+`get_asset_registry().get(...)` beziehungsweise den vorhandenen IDs prüfen,
+dass sie frei ist. Doppelte IDs und doppelte UI-Selektionswerte lösen
+`DuplicateAssetRegistrationError` aus.
+
+### 2. Statische Blender-Properties anlegen
+
+Die vorhandenen Dateien
+`properties/classic_street_lamp_properties.py`,
+`properties/bad_street_lamp_properties.py` und
+`properties/rich_street_lamp_properties.py` zeigen das verbindliche Muster:
+
+1. unveränderliche Spezifikation je Parameter;
+2. unveränderlicher Snapshot mit Wertebereichs- und Querprüfung;
+3. statische Blender-`PropertyGroup`;
+4. Getter, der aus `context` einen validierten Snapshot erzeugt.
+
+Blender-Properties werden bewusst nicht zur Laufzeit aus beliebigen Daten
+erzeugt. Blender registriert RNA-Klassen und gespeicherte `.blend`-Daten
+zuverlässiger mit statischen Annotationen. Die Hybridlösung registriert die in
+`AssetUIMetadata.property_group_type` angegebene Klasse dynamisch, zeichnet
+deren Felder aber in der Reihenfolge der generischen Parameterdefinition. So
+bleiben RNA und gespeicherte Szenen stabil, während die UI keine Asset-
+Fallunterscheidung benötigt.
+
+Jeder Parameter in `AssetDefinition.parameters` beschreibt:
+
+- `name`: identisch mit dem Property-Namen;
+- `label` und `description`: UI-Text und Tooltip;
+- `data_type`: `FLOAT`, `INTEGER`, `BOOLEAN`, `ENUM` oder `STRING`;
+- `default`, `minimum`, `maximum` und `step`;
+- `unit`, zum Beispiel `LENGTH` oder `COUNT`;
+- `ui_group`;
+- `regenerate_relevant`.
+
+Default und Bereich müssen exakt mit der statischen `PropertyGroup`
+übereinstimmen. Die Registry erkennt doppelte Namen, unbekannte Datentypen,
+ungültige Bereiche und unbekannte UI-Gruppen.
+
+### 3. Generator implementieren
+
+Den Aufbau aus `generators/asset_generator_template.py` kopieren und
+`BaseGenerator` ableiten:
+
+```python
+class MyAssetGenerator(BaseGenerator):
+    generator_id = "my_asset"
+
+    def build_asset(self, context):
+        collection = self.get_target_collection(context)
+        root = bpy.data.objects.new("SM_MyAsset_Root", None)
+        collection.objects.link(root)
+        self.tag_generated_object(root)
+
+        # Mesh erzeugen, linken und parenten.
+        component.parent = root
+        set_material_role(component, MaterialRole.METAL_PRIMARY)
+        self.tag_generated_object(component)
+
+        root["blender_tool_part_count"] = 1
+        style = self.get_style_settings(context)
+        self.assign_materials(context, (root, component), style)
+        return root
+```
+
+`build_asset()` enthält nur asset-spezifische Validierungsableitungen und
+Geometrie. Nicht überschrieben werden sollen:
+
+- `generate()`;
+- `regenerate()`;
+- `delete()`;
+- `get_components()`;
+- `get_exportable_components()`;
+- `cleanup_temporary_data()`.
+
+Der Basisklasse gehören UUID-Erzeugung, Variantenprüfung, finale Metadaten,
+isolierte Transaktion, Namenskanonisierung und Lifecycle-Dispatch. Der
+Generator führt bei einem Fehler seine in diesem Aufruf bereits erzeugten
+Objekte und Mesh-Datablocks zurück. Die drei Lampengeneratoren zeigen das
+Muster `created_objects` plus `remove_objects(...)` im Exception-Pfad.
+
+### 4. Komponentenrollen und Materialien setzen
+
+Eine Komponente wird direkt nach Erstellung an den Root geparentet und mit
+`self.tag_generated_object(component)` markiert. Der gemeinsame Abschluss
+setzt daraus eine stabile `blender_tool_component_role`. Collision und Export
+verwenden diese Rolle und Ownership-Metadaten, nicht den Objektnamen als
+Eigentumsquelle.
+
+Vor `assign_materials()` erhält jedes sichtbare Mesh mit
+`set_material_role()` eine Rolle. Derzeit implementiert
+`materials/material_roles.py`:
+
+- `METAL_PRIMARY`;
+- `METAL_DECORATIVE`;
+- `GLASS`;
+- `LIGHT_SOURCE`.
+
+Neue Materialsemantiken werden zuerst dort ergänzt. Danach wird ein
+vollständiges Profil nach dem Muster in `materials/material_profiles.py`
+angelegt und seine ID in `AssetDefinition.material_profile_id` eingetragen.
+`AssetDefinition.material_roles` listet alle tatsächlich erzeugbaren Rollen.
+Materialnamen werden über die bestehende Factory stabil wiederverwendet;
+Generatoren dürfen keine `.001`-Materialduplikate erzeugen.
+
+### 5. Varianten definieren
+
+Mindestens eine Variante ist erforderlich:
+
+```python
+variants=(VariantDefinition("default", "Standard"),)
+```
+
+Mehrere Varianten werden lokal beschrieben:
+
+```python
+variants=(
+    VariantDefinition("default", "Standard"),
+    VariantDefinition("wide", "Wide", "Breitere Konstruktion"),
+)
+```
+
+Die aktuelle Variante ist während `build_asset()` über
+`self._active_variant` verfügbar. Verzweigungen gehören in den konkreten
+Generator, nicht in Registry, UI, Export oder Materialkern. Jede Variante
+braucht eigene Lifecycle- und Regressionstests.
+
+### 6. Asset-Definition erstellen
+
+`generators/asset_generator_template.py` enthält mit
+`build_template_asset_definition()` ein minimales vollständiges Beispiel. Es
+zeigt zwei Varianten, Parameter, zwei Materialrollen, Collision, Merge,
+Export, Manifest, Validierung und Capabilities.
+
+Eine produktive Definition muss mindestens enthalten:
+
+```python
+AssetDefinition(
+    asset_id="my_asset",
+    display_name="My Asset",
+    category="Street Furniture",
+    generator_factory=MyAssetGenerator,
+    variants=(VariantDefinition("default", "Standard"),),
+    supported_style_presets=tuple(STYLE_PRESETS),
+    parameters=PARAMETERS,
+    ui=UI_METADATA,
+    material_roles=("METAL_PRIMARY",),
+    material_profile_id="my_asset",
+    collision_strategy=CollisionStrategy("simple_ucx", collision_builder),
+    merge_strategy=MergeStrategy(),
+    export_behavior=ExportBehavior("SM_MyAsset", "MyAsset"),
+    manifest_metadata={"asset_family": "street_furniture"},
+    validation_rules=("Documented cross-parameter rule",),
+    validator=get_my_asset_dimensions,
+    capabilities=frozenset({
+        "generate", "regenerate", "delete", "multiple_instances",
+        "style_presets", "material_tuning", "component_export",
+        "merge_components", "simple_collision", "unreal_fbx_export",
+        "json_manifest",
+    }),
+    generator_version=ADDON_VERSION_STRING,
+)
+```
+
+Capabilities beschreiben nur implementierte Funktionen. `lod` und
+`batch_generation` werden erst gesetzt, wenn die entsprechenden gemeinsamen
+Systeme existieren.
+
+### 7. Definition registrieren
+
+Die mitgelieferten Definitionen werden in
+`assets/builtin_assets.py::build_builtin_asset_definitions()` gesammelt. Für
+einen fest eingebauten Asset-Typ dessen frische Definition in das dort
+zurückgegebene Tupel aufnehmen. Dies ist der einzige zentrale Bootstrap-
+Eintrag. Keine weiteren Asset-ID-Listen oder `if`/`elif`-Blöcke anlegen.
+
+`ASSET_REGISTRY.register()` lehnt Duplikate ab. Der normale Add-on-Start nutzt
+`replace_all()`, damit ein Reload keine doppelten Altregistrierungen behält.
+
+Die Datei `generators/asset_generator_template.py` darf nicht in die
+Bootstrap-Liste aufgenommen werden. Der Test prüft explizit, dass
+`example_asset` unsichtbar bleibt.
+
+### 8. UI anbinden
+
+`AssetUIMetadata` enthält:
+
+- stabilen Enum-Wert `selection_identifier`;
+- `property_group_name` und die statische `property_group_type`;
+- getrennten Tuning-Property-Namen;
+- Generate-/Regenerate-Operator;
+- geordnete Parametergruppen und Icon.
+
+Neue Assets verwenden im Regelfall die bereits registrierten Operatoren:
+
+```python
+generate_operator="blendertool.generate_registered_asset"
+regenerate_operator="blendertool.regenerate_registered_asset"
+```
+
+`ui/main_panel.py` setzt deren versteckte `asset_id` automatisch. Die drei
+Lampen behalten aus Rückwärtskompatibilität ihre öffentlichen alten
+Operator-IDs. Eine neue Panel-Fallunterscheidung ist nicht erforderlich.
+
+### 9. Collision anbinden
+
+Eine Collision-Strategie erhält das `PreparedAsset` aus
+`export/export_preparation.py` und liefert eine Sequenz aus
+`((vertices, faces), shape_label)`. Wiederverwendbare Box- und
+Zylinderprimitive stehen in `export/collision_generation.py`. Komponenten
+werden dort über `PreparedComponent.component_role` gruppiert.
+
+Die Strategie wird lokal als `CollisionStrategy` in der Definition
+eingetragen. `create_simple_collision()` enthält keine Asset-ID-Tabelle.
+Collisionobjekte erhalten automatisch:
+
+- Unreal-Namen `UCX_<SM-Assetname>_<Index>`;
+- `blender_tool_collision_role = "UCX"`;
+- `blender_tool_temporary = true`;
+- dieselbe Asset- und Instanz-ID wie die Quelle;
+- keine Materialien.
+
+Collision bleibt in 0.11 an `merge_components=True` gebunden. Alternative
+Strategien sind im Modell vorgesehen, aber noch nicht implementiert.
+
+### 10. Merge und Export bestimmen
+
+`MergeStrategy` gibt an, ob Komponentenmodus, Merge-Modus und der Default
+unterstützt werden. Der gemeinsame Export verändert ausschließlich temporäre
+Kopien. Generatoren dürfen Quellobjekte nicht für den Export duplizieren oder
+Modifier auf Quellen anwenden.
+
+`ExportBehavior` definiert:
+
+- Unreal-Assetname mit `SM_`-Präfix;
+- Unterordnername für Batch-Export;
+- optional abweichenden Dateistamm;
+- FBX- und Manifestfähigkeit.
+
+Das exportierte Hauptmesh liegt im Root-lokalen Raum, wird unten auf `Z = 0`
+normalisiert und besitzt Location/Rotation `0` sowie Scale `1`. Diese Regeln
+dürfen asset-spezifisch nur über einen dokumentierten späteren Export-Hook
+verändert werden; 0.11 implementiert keinen solchen Sonderfall.
+
+### 11. Manifest ergänzen
+
+`manifest_metadata` muss klein, JSON-kompatibel und stabil sein. Der gemeinsame
+Writer ergänzt automatisch:
+
+- `asset_id`, Anzeigename und Kategorie;
+- Variante und Instanz-UUID;
+- Capabilities und Generatorversion;
+- Abmessungen, Komponenten- und Materialrollen;
+- Merge, Collision, Style und FBX-Einstellungen.
+
+Keine Blender-Datablocks, Callables oder nicht endlichen Zahlen in
+`manifest_metadata` ablegen.
+
+### 12. Tests erstellen
+
+Die minimale Abdeckung folgt `tests/asset_framework_test.py`:
+
+1. Definition ist genau einmal registriert.
+2. Pflichtfelder, Parameter, Varianten und Capabilities sind vollständig.
+3. Generate über `definition.create_generator()`.
+4. Metadaten auf Root und allen Komponenten.
+5. Regenerate derselben UUID, zweimal hintereinander.
+6. zwei Instanzen desselben Typs; Regenerate/Delete einer UUID lässt die
+   andere unverändert.
+7. Koexistenz mit mindestens einem anderen Asset-Typ.
+8. temporäres Cleanup.
+9. Collision-Metadaten im `prepared_asset(...)`-Kontext.
+10. Merge- und Komponentenexport, Manifest und FBX-Roundtrip.
+11. Defaultmaße, Objektzahl, Vertexzahl, Material-Slots, Pivot und Bounds.
+12. Add-on-Enable/Disable und isolierte ZIP-Installation.
+
+Die vollständigen Befehle stehen am Ende dieses Dokuments.
+
+## Verbindliche Regeln
+
+### Benennung
+
+- Asset-ID: `lower_snake_case`, unveränderlich.
+- sichtbares Mesh: `SM_<PascalAsset>_<Role>`.
+- Root: `SM_<PascalAsset>_Root`.
+- Mesh-Datablock: `<Objektname>_Mesh`.
+- Material: `BT_MAT_<PascalAsset>_<MaterialRole>`.
+- UCX: `UCX_<ExportAssetName>_<zweistelliger Index>`.
+- Export: Definition aus `ExportBehavior`, nicht lokal zusammengesetzte
+  Strings.
+- temporäre Collections: Präfix `__BlenderTool_ExportTemp_`.
+
+`assets/naming.py` ist die zentrale Quelle. Objektnamen sind lesbare Namen,
+nicht die Quelle für Ownership.
+
+### Collection-Struktur
+
+Aus Rückwärtskompatibilität zu 0.10 speichert die Blender-Adapterebene alle
+dauerhaften Roots und Komponenten direkt in `BlenderTool_Generated`. Die
+Collection trägt `blender_tool_storage_layout = "FLAT_COMPATIBLE_0_11"`.
+Instanzen werden logisch über Metadaten gruppiert. Die Helfer
+`asset_collection_name()` und `instance_collection_name()` reservieren bereits
+konforme Namen, werden aber in 0.11 nicht zur Umstrukturierung alter Szenen
+verwendet.
+
+Exportkopien und UCX-Objekte liegen nur in einer temporären Exportcollection
+und werden in `finally` entfernt.
+
+### Custom Properties
+
+Jeder verwaltete Root und jede Komponente besitzt:
+
+| Property | Bedeutung |
+|---|---|
+| `blender_tool_generated` | verwaltetes Objekt |
+| `blender_tool_generator` | 0.10-kompatible Asset-ID |
+| `blender_tool_asset_id` | primäre stabile Asset-ID |
+| `blender_tool_asset_type` | defensiver Altvertrag |
+| `blender_tool_asset_variant` | stabile Varianten-ID |
+| `blender_tool_instance_id` | UUID der konkreten Instanz |
+| `blender_tool_component_role` | semantische Komponentenrolle |
+| `blender_tool_generator_version` | erzeugende BlenderTool-Version |
+| `blender_tool_export_role` | `NONE`, `VISIBLE` oder `HELPER` |
+| `blender_tool_collision_role` | `NONE` oder `UCX` |
+| `blender_tool_temporary` | temporärer Lebenszyklus |
+| `blender_tool_canonical_name` | suffixfreier technischer Name |
+
+0.10-Roots werden beim Lifecycle- oder Exportzugriff defensiv migriert. Kinder
+erhalten dieselbe neue UUID. Fremdobjekte werden nicht migriert.
+
+### Pivot, Maße und Transformationen
+
+- Generatorwerte sind Meter.
+- Root-Pivot liegt am unteren Mittelpunkt des Assets.
+- Dauerhafte Komponenten behalten Identity-Transform und liegen als Meshdaten
+  im Root-lokalen Raum.
+- Alle Komponenten hängen direkt unter genau einem Root.
+- Regenerate einer expliziten Instanz behält die Root-Weltmatrix.
+- Keine negativen oder nicht angewendeten Scales als Generatorstandard.
+- Exportkopien werden auf Identity transformiert und unten normalisiert.
+
+### Material-Slots
+
+- Jede sichtbare Komponente besitzt eine gültige Materialrolle.
+- `assign_materials()` wird einmal nach vollständiger Geometrieerzeugung
+  aufgerufen.
+- Slotreihenfolge und verwendete Namen sind Regressionstestbestandteil.
+- Merge dedupliziert Slots nach Materialdatablock, nicht nach losem String.
+- Collisionobjekte besitzen keine Slots.
+
+### Cleanup und Seiteneffekte
+
+- Bei Fehlern alle in diesem Build erzeugten Objekte und unbenutzten Meshes
+  entfernen.
+- Temporäres immer über den gemeinsamen Exportkontext oder
+  `cleanup_temporary_data()` aufräumen.
+- Keine Änderung fremder Auswahl, aktiver Objekte oder nicht verwalteter
+  Collections hinterlassen.
+- Keine globalen Handler oder Timer aus einem Generator registrieren.
+- Keine direkte Abhängigkeit von einer anderen Generatorimplementierung.
+- Gemeinsame Style-, Material- und Exportmodule nicht aus einem Generator
+  zurückimportieren oder mutieren.
+- Verwaltete Materialien bleiben absichtlich zur stabilen Wiederverwendung im
+  Blend-Dokument und werden aktualisiert statt dupliziert.
+
+## Beispiele
+
+### Minimales vollständiges Beispiel
+
+Das ausführbare Definitionsgerüst ist
+`generators/asset_generator_template.py::build_template_asset_definition()`.
+Es ist vollständig genug, um Vertragstests auszuführen, aber sein Generator
+wirft absichtlich `NotImplementedError`, bis eine Kopie echte Geometrie baut.
+
+### Mehrere Varianten
+
+Das Template registriert `default` und `wide`. Im Generator wird ausschließlich
+`self._active_variant` ausgewertet. Beide Varianten müssen denselben
+Ownership-, Material- und Cleanup-Vertrag erfüllen.
+
+### Mehrere Materialrollen
+
+Das Template listet `METAL_PRIMARY` und beispielhaft `WOOD_PRIMARY`. Vor einer
+produktiven Verwendung von `WOOD_PRIMARY` muss diese Rolle in
+`materials/material_roles.py` und im zugehörigen Profil implementiert sein.
+Eine Definition darf keine nicht implementierte Rolle aktiv registrieren.
+
+### Asset-spezifische Parameter
+
+Der Template-Parameter `width` enthält Typ, Default, Bereich, Schrittweite,
+Einheit, Gruppe und Regenerate-Relevanz. Die reale Blender-Property muss
+dieselben Werte besitzen; der Validator erzeugt den unveränderlichen Snapshot.
+
+## Prüfcheckliste
+
+- [ ] stabile, eindeutige Asset-ID festgelegt
+- [ ] statische PropertyGroup und unveränderlicher Snapshot vorhanden
+- [ ] Parameterdefinitionen stimmen exakt mit Blender-Properties überein
+- [ ] Varianten lokal und eindeutig definiert
+- [ ] Generator implementiert nur `build_asset()` und lokale Helfer
+- [ ] alle Objekte werden sofort getaggt und direkt an den Root geparentet
+- [ ] Materialrollen und vollständiges Profil vorhanden
+- [ ] Collision-Strategie nutzt Komponentenrollen
+- [ ] Merge- und Komponentenmodus festgelegt
+- [ ] Exportnamen sind Unreal-konform
+- [ ] Manifest-Metadaten sind JSON-kompatibel
+- [ ] generische Operatoren und registry-gesteuerte UI verwendet
+- [ ] Generate funktioniert
+- [ ] Regenerate funktioniert und behält die Instanz-UUID
+- [ ] wiederholtes Regenerate funktioniert
+- [ ] Delete für Typ und einzelne Instanz funktioniert
+- [ ] mehrere Instanzen beeinflussen sich nicht
+- [ ] parallele Asset-Typen beeinflussen sich nicht
+- [ ] Style-Presets funktionieren
+- [ ] Material-Tuning funktioniert und bleibt profilisoliert
+- [ ] Collision funktioniert und ist konvex/materiallos
+- [ ] Merge funktioniert und Material-Slots bleiben korrekt
+- [ ] Komponentenexport funktioniert
+- [ ] FBX-Export und Roundtrip funktionieren
+- [ ] Manifest ist valide und vollständig
+- [ ] Pivot, Maße, Achsen und Transforms sind korrekt
+- [ ] keine temporären Objekte, Meshes oder Collections bleiben zurück
+- [ ] Headless-Frameworktest besteht
+- [ ] vollständiger Smoke-/Regressionstest besteht
+- [ ] Add-on-Enable/Disable-Test besteht
+- [ ] Release-ZIP-Audit besteht
+- [ ] isolierter ZIP-Installationstest besteht
+
+## Verbindliche Testbefehle
+
+Aus dem Repository-Root mit Blender 4.5.1 LTS:
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/addon_installation_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/asset_framework_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/blender_smoke_test.py
+```
+
+Der letzte Befehl umfasst Material-, Export-, Manifest- und
+FBX-Roundtrip-Regressionen. Danach Release bauen und exakt dieses Archiv
+isoliert installieren:
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
+  tools/package_addon.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
+  tests/zip_installation_test.py `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.11.0.zip `
+  --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
+```

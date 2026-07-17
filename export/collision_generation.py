@@ -6,7 +6,13 @@ import bmesh
 import bpy
 from mathutils import Matrix
 
-from ..utils.collection_utils import GENERATED_GENERATOR_TAG
+from ..assets.metadata import (
+    ASSET_VARIANT_PROPERTY,
+    COLLISION_ROLE_UCX,
+    EXPORT_ROLE_NONE,
+    INSTANCE_ID_PROPERTY,
+    apply_object_metadata,
+)
 from .export_preparation import EXPORT_COLLISION_PROPERTY
 
 
@@ -33,10 +39,14 @@ def _bounds(components, vertex_filter=None):
 
 
 def _matching(components, *tokens):
+    normalized_tokens = tuple(token.strip("_").upper() for token in tokens)
     return [
         component
         for component in components
-        if any(token in component.source_name for token in tokens)
+        if any(
+            token in component.component_role.upper()
+            for token in normalized_tokens
+        )
     ]
 
 
@@ -130,8 +140,17 @@ def _create_collision_object(prepared, index, geometry, shape_label):
         obj = bpy.data.objects.new(name, mesh)
         prepared.collection.objects.link(obj)
         obj.matrix_world = Matrix.Identity(4)
+        apply_object_metadata(
+            obj,
+            asset_id=prepared.spec.generator_id,
+            variant=prepared.source_root.get(ASSET_VARIANT_PROPERTY, "default"),
+            instance_id=prepared.source_root[INSTANCE_ID_PROPERTY],
+            component_role="COLLISION",
+            export_role=EXPORT_ROLE_NONE,
+            collision_role=COLLISION_ROLE_UCX,
+            temporary=True,
+        )
         obj[EXPORT_COLLISION_PROPERTY] = True
-        obj[GENERATED_GENERATOR_TAG] = prepared.spec.generator_id
         obj["blender_tool_collision_shape"] = shape_label
         return obj
     except Exception:
@@ -142,7 +161,7 @@ def _create_collision_object(prepared, index, geometry, shape_label):
         raise
 
 
-def _classic_collision(prepared):
+def classic_street_lamp_collision(prepared):
     base = _matching(prepared.components, "_Base")
     pole = _matching(prepared.components, "_Pole", "_Adapter")
     head = _excluding(prepared.components, base + pole)
@@ -154,7 +173,7 @@ def _classic_collision(prepared):
     return definitions
 
 
-def _bad_collision(prepared):
+def bad_street_lamp_collision(prepared):
     base = _matching(prepared.components, "_Base")
     pole = _matching(prepared.components, "_Pole")
     head = _excluding(prepared.components, base + pole)
@@ -174,7 +193,7 @@ def _bad_collision(prepared):
     return definitions
 
 
-def _rich_collision(prepared):
+def rich_street_lamp_collision(prepared):
     base = _matching(prepared.components, "_Base")
     pole = _matching(
         prepared.components,
@@ -199,21 +218,17 @@ def _rich_collision(prepared):
     return definitions
 
 
-_COLLISION_BUILDERS = {
-    "classic_street_lamp": _classic_collision,
-    "bad_street_lamp": _bad_collision,
-    "rich_street_lamp": _rich_collision,
-}
-
-
 def create_simple_collision(prepared):
-    """Create a small generator-specific set of convex UCX primitives."""
-    try:
-        definitions = _COLLISION_BUILDERS[prepared.spec.generator_id](prepared)
-    except KeyError as exc:
+    """Dispatch collision creation through the registered asset strategy."""
+    from ..assets.registry import get_asset_registry
+
+    asset = get_asset_registry().get(prepared.spec.generator_id)
+    strategy = asset.collision_strategy
+    if strategy is None:
         raise RuntimeError(
             f"Keine Collision-Definition für '{prepared.spec.generator_id}'."
-        ) from exc
+        )
+    definitions = strategy.builder(prepared)
     return [
         _create_collision_object(prepared, index, geometry, label)
         for index, (geometry, label) in enumerate(definitions)

@@ -2,8 +2,8 @@
 
 import bpy
 
+from ..assets.registry import get_asset_registry
 from ..export.export_config import (
-    ALL_LAMP_GENERATOR_IDS,
     EXPORT_MODE_ALL,
     get_asset_export_spec,
 )
@@ -12,10 +12,8 @@ from ..properties.material_tuning_properties import (
     get_material_tuning_property_group,
 )
 from ..properties.tool_properties import (
-    BAD_STREET_LAMP_ASSET_TYPE,
-    CLASSIC_STREET_LAMP_ASSET_TYPE,
-    RICH_STREET_LAMP_ASSET_TYPE,
     SCENE_PROPERTY_NAME,
+    get_asset_id_for_asset_type,
     get_profile_identifier_for_asset_type,
 )
 
@@ -122,104 +120,42 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
         layout.use_property_decorate = False
         layout.prop(settings, "lamp_asset_type", text="Asset Type")
 
-        if settings.lamp_asset_type == CLASSIC_STREET_LAMP_ASSET_TYPE:
-            self._draw_classic_street_lamp(layout, settings.classic_street_lamp)
-        elif settings.lamp_asset_type == BAD_STREET_LAMP_ASSET_TYPE:
-            self._draw_bad_street_lamp(layout, settings.bad_street_lamp)
-        elif settings.lamp_asset_type == RICH_STREET_LAMP_ASSET_TYPE:
-            self._draw_rich_street_lamp(layout, settings.rich_street_lamp)
-        else:
+        try:
+            definition = get_asset_registry().get_by_selection_identifier(
+                settings.lamp_asset_type
+            )
+            parameters = getattr(settings, definition.ui.property_group_name)
+        except (AttributeError, RuntimeError) as exc:
             layout.label(text="Unbekannter Lampentyp", icon="ERROR")
+            layout.label(text=str(exc))
+            return
 
-    @staticmethod
-    def _draw_classic_street_lamp(layout, dimensions):
-        size_box = layout.box()
-        size_box.label(text="Classic Street Lamp – Maße (Meter)")
-        size_box.prop(dimensions, "total_height")
-        size_box.prop(dimensions, "pole_bottom_diameter")
-        size_box.prop(dimensions, "pole_top_diameter")
-        size_box.prop(dimensions, "base_width")
-        size_box.prop(dimensions, "base_height")
-        size_box.prop(dimensions, "head_length")
-        size_box.prop(dimensions, "head_width")
-        size_box.prop(dimensions, "head_height")
-        size_box.prop(dimensions, "head_overhang")
-        size_box.prop(dimensions, "light_panel_length")
-        size_box.prop(dimensions, "light_panel_width")
-        size_box.prop(dimensions, "pole_sides")
+        for group in definition.ui.parameter_groups:
+            group_parameters = tuple(
+                parameter
+                for parameter in definition.parameters
+                if parameter.ui_group == group.identifier
+            )
+            if not group_parameters:
+                continue
+            parameter_box = layout.box()
+            parameter_box.label(text=f"{definition.display_name} – {group.label}")
+            for parameter in group_parameters:
+                parameter_box.prop(parameters, parameter.name)
 
         actions = layout.column(align=True)
-        actions.operator(
-            "blendertool.generate_classic_street_lamp",
-            icon="OUTLINER_OB_LIGHT",
+        generate = actions.operator(
+            definition.ui.generate_operator,
+            icon=definition.ui.icon,
         )
-        actions.operator(
-            "blendertool.regenerate_classic_street_lamp",
+        regenerate = actions.operator(
+            definition.ui.regenerate_operator,
             icon="FILE_REFRESH",
         )
-
-    @staticmethod
-    def _draw_bad_street_lamp(layout, dimensions):
-        size_box = layout.box()
-        size_box.label(text="Bad Street Lamp – Maße (Meter)")
-        size_box.prop(dimensions, "total_height")
-        size_box.prop(dimensions, "pole_bottom_diameter")
-        size_box.prop(dimensions, "pole_top_diameter")
-        size_box.prop(dimensions, "base_width")
-        size_box.prop(dimensions, "base_height")
-        size_box.prop(dimensions, "straight_height")
-        size_box.prop(dimensions, "curve_radius")
-        size_box.prop(dimensions, "horizontal_overhang")
-        size_box.prop(dimensions, "head_length")
-        size_box.prop(dimensions, "head_width")
-        size_box.prop(dimensions, "head_height")
-        size_box.prop(dimensions, "glass_dome_length")
-        size_box.prop(dimensions, "glass_dome_height")
-        size_box.prop(dimensions, "pole_sides")
-
-        actions = layout.column(align=True)
-        actions.operator(
-            "blendertool.generate_bad_street_lamp",
-            icon="OUTLINER_OB_LIGHT",
-        )
-        actions.operator(
-            "blendertool.regenerate_bad_street_lamp",
-            icon="FILE_REFRESH",
-        )
-
-    @staticmethod
-    def _draw_rich_street_lamp(layout, dimensions):
-        size_box = layout.box()
-        size_box.label(text="Rich Street Lamp – Maße (Meter)")
-        size_box.prop(dimensions, "total_height")
-        size_box.prop(dimensions, "main_shaft_diameter")
-        size_box.prop(dimensions, "lower_pole_diameter")
-        size_box.prop(dimensions, "upper_pole_diameter")
-        size_box.prop(dimensions, "base_width")
-        size_box.prop(dimensions, "base_height")
-        size_box.prop(dimensions, "base_steps")
-        size_box.prop(dimensions, "detail_ring_count")
-        size_box.prop(dimensions, "arm_length")
-        size_box.prop(dimensions, "arm_thickness")
-        size_box.prop(dimensions, "arm_curvature")
-        size_box.prop(dimensions, "support_thickness")
-        size_box.prop(dimensions, "lantern_width")
-        size_box.prop(dimensions, "lantern_height")
-        size_box.prop(dimensions, "lantern_depth")
-        size_box.prop(dimensions, "roof_overhang")
-        size_box.prop(dimensions, "glass_frame_thickness")
-        size_box.prop(dimensions, "pole_sides")
-
-        actions = layout.column(align=True)
-        actions.operator(
-            "blendertool.generate_rich_street_lamp",
-            icon="OUTLINER_OB_LIGHT",
-        )
-        actions.operator(
-            "blendertool.regenerate_rich_street_lamp",
-            icon="FILE_REFRESH",
-        )
-
+        if definition.ui.generate_operator == "blendertool.generate_registered_asset":
+            generate.asset_id = definition.asset_id
+        if definition.ui.regenerate_operator == "blendertool.regenerate_registered_asset":
+            regenerate.asset_id = definition.asset_id
 
 class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
     """Display constrained material controls for the selected lamp profile."""
@@ -323,15 +259,17 @@ class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
         preview = layout.box()
         preview.label(text="Expected Output", icon="FILE")
         if export.export_mode == EXPORT_MODE_ALL:
-            for generator_id in ALL_LAMP_GENERATOR_IDS:
-                spec = get_asset_export_spec(generator_id)
+            for definition in get_asset_registry().all():
+                if not definition.supports("unreal_fbx_export"):
+                    continue
+                spec = get_asset_export_spec(definition.asset_id)
                 preview.label(
                     text=f"{spec.folder_name}/{spec.fbx_filename}",
                     icon="DOT",
                 )
         else:
             try:
-                generator_id = get_profile_identifier_for_asset_type(
+                generator_id = get_asset_id_for_asset_type(
                     settings.lamp_asset_type
                 )
                 spec = get_asset_export_spec(generator_id)

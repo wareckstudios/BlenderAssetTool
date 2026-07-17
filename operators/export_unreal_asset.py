@@ -12,7 +12,7 @@ from ..properties.export_properties import (
     get_unreal_export_config,
     get_unreal_export_property_group,
 )
-from ..properties.tool_properties import get_selected_profile_identifier
+from ..properties.tool_properties import get_selected_asset_id
 
 
 class BLENDERTOOL_OT_export_selected_lamp_type(bpy.types.Operator):
@@ -28,7 +28,7 @@ class BLENDERTOOL_OT_export_selected_lamp_type(bpy.types.Operator):
             properties = get_unreal_export_property_group(context)
             properties.export_mode = EXPORT_MODE_SELECTED
             config = get_unreal_export_config(context, EXPORT_MODE_SELECTED)
-            generator_id = get_selected_profile_identifier(context)
+            generator_id = get_selected_asset_id(context)
             result = export_lamp_type(context, generator_id, config)
         except (UnrealExportError, OSError, RuntimeError, ValueError) as exc:
             self.report({"ERROR"}, str(exc))

@@ -1,9 +1,12 @@
 """Validated configuration and stable names for Unreal FBX exports."""
 
 from dataclasses import dataclass
+from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
+from ..assets.catalog import BUILTIN_ASSET_IDS
+from ..assets.registry import UnknownAssetError, get_asset_registry
 from ..version import ADDON_VERSION_STRING
 
 BLENDER_TOOL_VERSION = ADDON_VERSION_STRING
@@ -38,30 +41,23 @@ class AssetExportSpec:
         return f"{self.asset_name}.json"
 
 
-_ASSET_EXPORT_SPEC_SEQUENCE = (
-    AssetExportSpec(
-        "classic_street_lamp",
-        "SM_ClassicStreetLamp",
-        "ClassicStreetLamp",
-        "Classic Street Lamp",
-    ),
-    AssetExportSpec(
-        "bad_street_lamp",
-        "SM_BadStreetLamp",
-        "BadStreetLamp",
-        "Bad Street Lamp",
-    ),
-    AssetExportSpec(
-        "rich_street_lamp",
-        "SM_RichStreetLamp",
-        "RichStreetLamp",
-        "Rich Street Lamp",
-    ),
-)
-ASSET_EXPORT_SPECS = MappingProxyType(
-    {spec.generator_id: spec for spec in _ASSET_EXPORT_SPEC_SEQUENCE}
-)
-ALL_LAMP_GENERATOR_IDS = tuple(spec.generator_id for spec in _ASSET_EXPORT_SPEC_SEQUENCE)
+ALL_LAMP_GENERATOR_IDS = BUILTIN_ASSET_IDS  # public 0.10 compatibility alias
+
+
+class _RegistryExportSpecMapping(Mapping):
+    """Read-only compatibility view backed by current asset registrations."""
+
+    def __getitem__(self, asset_id):
+        return get_asset_export_spec(asset_id)
+
+    def __iter__(self):
+        return iter(get_asset_registry().ids())
+
+    def __len__(self):
+        return len(get_asset_registry())
+
+
+ASSET_EXPORT_SPECS = _RegistryExportSpecMapping()
 
 
 # Central FBX values. Sets are converted only at the bpy operator boundary.
@@ -135,13 +131,24 @@ class UnrealExportConfig:
 
 
 def get_asset_export_spec(generator_id):
-    """Return stable export names for a supported generator ID."""
+    """Adapt a registered asset's local export behavior to the 0.10 API."""
     try:
-        return ASSET_EXPORT_SPECS[str(generator_id)]
-    except KeyError as exc:
+        definition = get_asset_registry().get(str(generator_id))
+    except UnknownAssetError as exc:
         raise UnrealExportValidationError(
             f"Generator '{generator_id}' wird vom Unreal-Export nicht unterstützt."
         ) from exc
+    if not definition.supports("unreal_fbx_export"):
+        raise UnrealExportValidationError(
+            f"Generator '{generator_id}' wird vom Unreal-Export nicht unterstützt."
+        )
+    behavior = definition.export_behavior
+    return AssetExportSpec(
+        definition.asset_id,
+        behavior.asset_name,
+        behavior.folder_name,
+        definition.display_name,
+    )
 
 
 def output_paths(config, spec, use_type_subdirectory=False):

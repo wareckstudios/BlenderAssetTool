@@ -148,6 +148,13 @@ def _assert_manifest(result, config):
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
     required = {
         "asset_name",
+        "asset_id",
+        "asset_type",
+        "asset_category",
+        "asset_variant",
+        "instance_id",
+        "capabilities",
+        "asset_metadata",
         "generator_id",
         "blender_tool_version",
         "dimensions_m",
@@ -161,11 +168,21 @@ def _assert_manifest(result, config):
     assert required.issubset(manifest)
     assert manifest["asset_name"] == result.asset_name
     assert manifest["generator_id"] == result.generator_id
+    assert manifest["asset_id"] == result.generator_id
+    assert manifest["asset_variant"] == "default"
+    assert manifest["instance_id"]
+    assert "unreal_fbx_export" in manifest["capabilities"]
+    assert manifest["asset_metadata"]["asset_family"] == "street_lamp"
     assert manifest["blender_tool_version"] == BLENDER_TOOL_VERSION
     assert manifest["merged"] is config.merge_components
     assert manifest["collision_generated"] is bool(result.collision_names)
     assert set(manifest["dimensions_m"]) == {"width", "depth", "height"}
     assert manifest["components"]
+    assert all(entry["component_role"] for entry in manifest["components"])
+    assert all(
+        entry["export_role"] == "VISIBLE"
+        for entry in manifest["components"]
+    )
     assert tuple(entry["name"] for entry in manifest["components"]) == (
         result.component_names
     )

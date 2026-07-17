@@ -676,7 +676,8 @@ class BadStreetLampGenerator(BaseGenerator):
             )
         return tuple(stations)
 
-    def generate(self, context):
+    def build_asset(self, context):
+        """Build Bad-specific geometry for the generic lifecycle."""
         collection = self.get_target_collection(context)
         style = self.get_style_settings(context)
         dimensions = get_bad_street_lamp_dimensions(context)

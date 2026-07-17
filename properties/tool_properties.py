@@ -1,10 +1,11 @@
 """Blender properties and preset callbacks for BlenderTool styles."""
 
-from types import MappingProxyType
+from collections.abc import Mapping
 
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty
 
+from ..assets.registry import get_asset_registry
 from ..styles.style_config import (
     DEFAULT_STYLE_PRESET,
     SCENE_PROPERTY_NAME,
@@ -14,11 +15,6 @@ from ..styles.style_config import (
     get_preset_config,
     get_style_settings,
 )
-from .bad_street_lamp_properties import BlenderToolBadStreetLampProperties
-from .classic_street_lamp_properties import (
-    BlenderToolClassicStreetLampProperties,
-)
-from .rich_street_lamp_properties import BlenderToolRichStreetLampProperties
 from .material_tuning_properties import BlenderToolMaterialTuningProperties
 from .export_properties import BlenderToolUnrealExportProperties
 
@@ -33,30 +29,43 @@ _PRESET_ITEMS = tuple(
 CLASSIC_STREET_LAMP_ASSET_TYPE = "CLASSIC_STREET_LAMP"
 BAD_STREET_LAMP_ASSET_TYPE = "BAD_STREET_LAMP"
 RICH_STREET_LAMP_ASSET_TYPE = "RICH_STREET_LAMP"
-_LAMP_ASSET_TYPE_ITEMS = (
-    (
-        CLASSIC_STREET_LAMP_ASSET_TYPE,
-        "Classic Street Lamp",
-        "Zeigt Maße und Aktionen der Classic Street Lamp",
-    ),
-    (
-        BAD_STREET_LAMP_ASSET_TYPE,
-        "Bad Street Lamp",
-        "Zeigt Maße und Aktionen der einfachen gebogenen Bad Street Lamp",
-    ),
-    (
-        RICH_STREET_LAMP_ASSET_TYPE,
-        "Rich Street Lamp",
-        "Zeigt Maße und Aktionen der dekorativen Rich Street Lamp",
-    ),
-)
-LAMP_ASSET_TYPE_TO_PROFILE_IDENTIFIER = MappingProxyType(
-    {
-        CLASSIC_STREET_LAMP_ASSET_TYPE: "classic_street_lamp",
-        BAD_STREET_LAMP_ASSET_TYPE: "bad_street_lamp",
-        RICH_STREET_LAMP_ASSET_TYPE: "rich_street_lamp",
-    }
-)
+_ASSET_TYPE_ITEMS_CACHE = ()
+
+
+def _registered_asset_type_items(_self, _context):
+    """Build the selector from registered definitions and retain its strings."""
+    global _ASSET_TYPE_ITEMS_CACHE
+    _ASSET_TYPE_ITEMS_CACHE = tuple(
+        (
+            definition.ui.selection_identifier,
+            definition.display_name,
+            f"Zeigt Parameter und Aktionen für {definition.display_name}",
+        )
+        for definition in get_asset_registry().all()
+    )
+    return _ASSET_TYPE_ITEMS_CACHE
+
+
+class _SelectionProfileMapping(Mapping):
+    """Compatibility view for the public 0.10 selection-to-profile mapping."""
+
+    def __getitem__(self, selection_identifier):
+        definition = get_asset_registry().get_by_selection_identifier(
+            selection_identifier
+        )
+        return definition.material_profile_id
+
+    def __iter__(self):
+        return (
+            definition.ui.selection_identifier
+            for definition in get_asset_registry().all()
+        )
+
+    def __len__(self):
+        return len(get_asset_registry())
+
+
+LAMP_ASSET_TYPE_TO_PROFILE_IDENTIFIER = _SelectionProfileMapping()
 
 
 def _is_applying_preset(style_properties):
@@ -229,32 +238,14 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
     style: PointerProperty(type=BlenderToolStyleProperties)
     lamp_asset_type: EnumProperty(
         name="Lampentyp",
-        description="Wählt den zu konfigurierenden Straßenlaternen-Generator",
-        items=_LAMP_ASSET_TYPE_ITEMS,
-        default=CLASSIC_STREET_LAMP_ASSET_TYPE,
+        description="Wählt den zu konfigurierenden Asset-Generator",
+        items=_registered_asset_type_items,
     )
-    classic_street_lamp: PointerProperty(
-        type=BlenderToolClassicStreetLampProperties
-    )
-    bad_street_lamp: PointerProperty(type=BlenderToolBadStreetLampProperties)
-    rich_street_lamp: PointerProperty(type=BlenderToolRichStreetLampProperties)
-    classic_material_tuning: PointerProperty(
-        type=BlenderToolMaterialTuningProperties
-    )
-    bad_material_tuning: PointerProperty(type=BlenderToolMaterialTuningProperties)
-    rich_material_tuning: PointerProperty(type=BlenderToolMaterialTuningProperties)
     unreal_export: PointerProperty(type=BlenderToolUnrealExportProperties)
 
 
-_CLASSES = (
-    BlenderToolStyleProperties,
-    BlenderToolClassicStreetLampProperties,
-    BlenderToolBadStreetLampProperties,
-    BlenderToolRichStreetLampProperties,
-    BlenderToolMaterialTuningProperties,
-    BlenderToolUnrealExportProperties,
-    BlenderToolProperties,
-)
+_REGISTERED_CLASSES = []
+_DYNAMIC_POINTER_NAMES = set()
 
 
 def get_tool_properties(context):
@@ -277,8 +268,17 @@ def get_style_property_group(context):
 def get_profile_identifier_for_asset_type(asset_type):
     """Translate a UI asset selection into its stable material profile ID."""
     try:
-        return LAMP_ASSET_TYPE_TO_PROFILE_IDENTIFIER[asset_type]
-    except KeyError as exc:
+        definition = get_asset_registry().get_by_selection_identifier(asset_type)
+        return definition.material_profile_id
+    except RuntimeError as exc:
+        raise ValueError(f"Unknown lamp asset type: {asset_type}") from exc
+
+
+def get_asset_id_for_asset_type(asset_type):
+    """Translate a UI selection into its stable registered asset ID."""
+    try:
+        return get_asset_registry().get_by_selection_identifier(asset_type).asset_id
+    except RuntimeError as exc:
         raise ValueError(f"Unknown lamp asset type: {asset_type}") from exc
 
 
@@ -288,18 +288,73 @@ def get_selected_profile_identifier(context):
     return get_profile_identifier_for_asset_type(settings.lamp_asset_type)
 
 
+def get_selected_asset_id(context):
+    """Return the stable asset ID selected in the generator UI."""
+    settings = get_tool_properties(context)
+    return get_asset_id_for_asset_type(settings.lamp_asset_type)
+
+
 def register():
-    for cls in _CLASSES:
-        bpy.utils.register_class(cls)
-    setattr(
-        bpy.types.Scene,
-        SCENE_PROPERTY_NAME,
-        PointerProperty(type=BlenderToolProperties),
+    definitions = get_asset_registry().all()
+    if not definitions:
+        raise RuntimeError("Asset registry must be bootstrapped before properties.")
+
+    annotations = BlenderToolProperties.__annotations__
+    asset_items = _registered_asset_type_items(None, None)
+    annotations["lamp_asset_type"] = EnumProperty(
+        name="Lampentyp",
+        description="Wählt den zu konfigurierenden Asset-Generator",
+        items=asset_items,
+        default=asset_items[0][0],
     )
+    asset_property_classes = []
+    for definition in definitions:
+        ui = definition.ui
+        if ui.property_group_type not in asset_property_classes:
+            asset_property_classes.append(ui.property_group_type)
+        annotations[ui.property_group_name] = PointerProperty(
+            type=ui.property_group_type
+        )
+        annotations[ui.material_tuning_property_name] = PointerProperty(
+            type=BlenderToolMaterialTuningProperties
+        )
+        _DYNAMIC_POINTER_NAMES.update(
+            (ui.property_group_name, ui.material_tuning_property_name)
+        )
+
+    classes = (
+        BlenderToolStyleProperties,
+        *asset_property_classes,
+        BlenderToolMaterialTuningProperties,
+        BlenderToolUnrealExportProperties,
+        BlenderToolProperties,
+    )
+    try:
+        for cls in classes:
+            bpy.utils.register_class(cls)
+            _REGISTERED_CLASSES.append(cls)
+        setattr(
+            bpy.types.Scene,
+            SCENE_PROPERTY_NAME,
+            PointerProperty(type=BlenderToolProperties),
+        )
+    except Exception:
+        for cls in reversed(_REGISTERED_CLASSES):
+            bpy.utils.unregister_class(cls)
+        _REGISTERED_CLASSES.clear()
+        for name in _DYNAMIC_POINTER_NAMES:
+            annotations.pop(name, None)
+        _DYNAMIC_POINTER_NAMES.clear()
+        raise
 
 
 def unregister():
     if hasattr(bpy.types.Scene, SCENE_PROPERTY_NAME):
         delattr(bpy.types.Scene, SCENE_PROPERTY_NAME)
-    for cls in reversed(_CLASSES):
+    for cls in reversed(_REGISTERED_CLASSES):
         bpy.utils.unregister_class(cls)
+    _REGISTERED_CLASSES.clear()
+    annotations = BlenderToolProperties.__annotations__
+    for name in _DYNAMIC_POINTER_NAMES:
+        annotations.pop(name, None)
+    _DYNAMIC_POINTER_NAMES.clear()

@@ -1,7 +1,7 @@
 """Launch Blender with isolated user paths and test an exact release ZIP.
 
 Example:
-    python tests/zip_installation_test.py --zip D:/dist/BlenderTool-0.10.0.zip
+    python tests/zip_installation_test.py --zip D:/dist/BlenderTool-0.11.0.zip
 """
 
 import argparse

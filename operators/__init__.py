@@ -12,6 +12,11 @@ from .generate_classic_street_lamp import (
     BLENDERTOOL_OT_regenerate_classic_street_lamp,
 )
 from .generate_test_asset import BLENDERTOOL_OT_generate_test_asset
+from .generic_asset import (
+    BLENDERTOOL_OT_delete_registered_asset,
+    BLENDERTOOL_OT_generate_registered_asset,
+    BLENDERTOOL_OT_regenerate_registered_asset,
+)
 from .generate_rich_street_lamp import (
     BLENDERTOOL_OT_generate_rich_street_lamp,
     BLENDERTOOL_OT_regenerate_rich_street_lamp,
@@ -29,6 +34,9 @@ from .export_unreal_asset import (
 
 _CLASSES = (
     BLENDERTOOL_OT_generate_test_asset,
+    BLENDERTOOL_OT_generate_registered_asset,
+    BLENDERTOOL_OT_regenerate_registered_asset,
+    BLENDERTOOL_OT_delete_registered_asset,
     BLENDERTOOL_OT_delete_generated_assets,
     BLENDERTOOL_OT_reset_style_preset,
     BLENDERTOOL_OT_apply_material_tuning,

@@ -612,7 +612,8 @@ class RichStreetLampGenerator(BaseGenerator):
             ),
         )
 
-    def generate(self, context):
+    def build_asset(self, context):
+        """Build Rich-specific geometry for the generic lifecycle."""
         collection = self.get_target_collection(context)
         style = self.get_style_settings(context)
         dimensions = get_rich_street_lamp_dimensions(context)

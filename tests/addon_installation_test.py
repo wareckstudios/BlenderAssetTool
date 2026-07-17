@@ -40,8 +40,8 @@ def _test_metadata_discovery():
         metadata_module = module_cache["BlenderTool"]
         assert metadata_module in discovered_modules
         assert metadata_module.bl_info["name"] == "BlenderTool"
-        assert metadata_module.bl_info["version"] == (0, 10, 0)
-        assert metadata_module.bl_info["blender"] == (3, 6, 0)
+        assert metadata_module.bl_info["version"] == (0, 11, 0)
+        assert metadata_module.bl_info["blender"] == (4, 5, 1)
         assert Path(metadata_module.__file__).resolve() == (
             package_root / "__init__.py"
         ).resolve()
@@ -58,9 +58,13 @@ def _test_enable_disable():
     )
     assert module is not None, errors
     assert not errors, errors
-    assert module.bl_info["version"] == (0, 10, 0)
+    assert module.bl_info["version"] == (0, 11, 0)
     assert addon_utils.check("BlenderTool") == (False, True)
     assert hasattr(bpy.types.Scene, "blender_tool")
+    from BlenderTool.assets.catalog import BUILTIN_ASSET_IDS
+    from BlenderTool.assets.registry import get_asset_registry
+
+    assert get_asset_registry().ids() == BUILTIN_ASSET_IDS
 
     result = addon_utils.disable(
         "BlenderTool",
@@ -71,6 +75,7 @@ def _test_enable_disable():
     assert not errors, errors
     assert addon_utils.check("BlenderTool") == (False, False)
     assert not hasattr(bpy.types.Scene, "blender_tool")
+    assert len(get_asset_registry()) == 0
 
 
 def main():

@@ -8,8 +8,8 @@ import uuid
 
 import bpy
 
+from ..assets.registry import get_asset_registry
 from .export_config import (
-    ALL_LAMP_GENERATOR_IDS,
     FBX_EXPORT_SETTINGS,
     UnrealExportError,
     UnrealExportValidationError,
@@ -319,9 +319,19 @@ def export_lamp_type(
 
 
 def export_all_lamp_types(context, config):
-    """Export every supported generated lamp into its own type directory."""
+    """Compatibility wrapper exporting all registered Unreal-capable assets."""
+    return export_all_asset_types(context, config)
+
+
+def export_all_asset_types(context, config):
+    """Export every registered Unreal-capable asset into its type directory."""
+    asset_ids = tuple(
+        definition.asset_id
+        for definition in get_asset_registry().all()
+        if definition.supports("unreal_fbx_export")
+    )
     base_directory = _validate_base_directory(config)
-    for generator_id in ALL_LAMP_GENERATOR_IDS:
+    for generator_id in asset_ids:
         if not source_asset_exists(generator_id):
             spec = get_asset_export_spec(generator_id)
             raise UnrealExportValidationError(
@@ -346,5 +356,5 @@ def export_all_lamp_types(context, config):
             config,
             use_type_subdirectory=True,
         )
-        for generator_id in ALL_LAMP_GENERATOR_IDS
+        for generator_id in asset_ids
     )

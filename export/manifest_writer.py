@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from ..assets.metadata import ASSET_VARIANT_PROPERTY, INSTANCE_ID_PROPERTY
+from ..assets.registry import get_asset_registry
 from ..properties.tool_properties import get_tool_properties
 from ..styles.style_config import get_style_settings
 from .export_config import BLENDER_TOOL_VERSION, FBX_EXPORT_SETTINGS
@@ -23,10 +25,21 @@ def build_manifest(context, prepared, config):
     export_settings.update(config.as_manifest_dict())
     export_settings["source_unit"] = "meter"
     export_settings["unreal_unit"] = "centimeter"
+    definition = get_asset_registry().get(prepared.spec.generator_id)
 
     return {
         "asset_name": prepared.spec.asset_name,
         "generator_id": prepared.spec.generator_id,
+        "asset_id": definition.asset_id,
+        "asset_type": definition.display_name,
+        "asset_category": definition.category,
+        "asset_variant": prepared.source_root.get(
+            ASSET_VARIANT_PROPERTY,
+            definition.default_variant,
+        ),
+        "instance_id": prepared.source_root.get(INSTANCE_ID_PROPERTY),
+        "capabilities": sorted(definition.capabilities),
+        "asset_metadata": dict(definition.manifest_metadata),
         "blender_tool_version": BLENDER_TOOL_VERSION,
         "dimensions_m": {
             key: float(value) for key, value in prepared.dimensions_m.items()

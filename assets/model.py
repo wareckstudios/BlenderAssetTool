@@ -1,0 +1,274 @@
+"""Pure-Python contracts for registered BlenderTool asset types."""
+
+from dataclasses import dataclass, field
+import re
+from types import MappingProxyType
+
+
+_ASSET_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
+_PARAMETER_TYPES = frozenset({"BOOLEAN", "ENUM", "FLOAT", "INTEGER", "STRING"})
+
+
+class AssetDefinitionError(ValueError):
+    """Raised when an asset definition violates the public framework contract."""
+
+
+@dataclass(frozen=True)
+class VariantDefinition:
+    """One stable geometry variant exposed by an asset type."""
+
+    identifier: str
+    label: str
+    description: str = ""
+
+    def __post_init__(self):
+        if not _ASSET_ID_PATTERN.fullmatch(self.identifier):
+            raise AssetDefinitionError(
+                f"Invalid variant identifier: {self.identifier!r}."
+            )
+        if not self.label.strip():
+            raise AssetDefinitionError("A variant needs a visible label.")
+
+
+@dataclass(frozen=True)
+class ParameterDefinition:
+    """UI-independent description of one editable generator parameter."""
+
+    name: str
+    label: str
+    description: str
+    data_type: str
+    default: object
+    minimum: float | int | None = None
+    maximum: float | int | None = None
+    step: float | int | None = None
+    unit: str = "NONE"
+    ui_group: str = "dimensions"
+    regenerate_relevant: bool = True
+
+    def __post_init__(self):
+        if not _ASSET_ID_PATTERN.fullmatch(self.name):
+            raise AssetDefinitionError(f"Invalid parameter name: {self.name!r}.")
+        if not self.label.strip() or not self.description.strip():
+            raise AssetDefinitionError(
+                f"Parameter '{self.name}' needs a label and description."
+            )
+        normalized_type = str(self.data_type).upper()
+        if normalized_type not in _PARAMETER_TYPES:
+            raise AssetDefinitionError(
+                f"Parameter '{self.name}' has unsupported type {self.data_type!r}."
+            )
+        object.__setattr__(self, "data_type", normalized_type)
+        if (
+            self.minimum is not None
+            and self.maximum is not None
+            and self.minimum > self.maximum
+        ):
+            raise AssetDefinitionError(
+                f"Parameter '{self.name}' has an inverted numeric range."
+            )
+        if self.step is not None and self.step <= 0:
+            raise AssetDefinitionError(
+                f"Parameter '{self.name}' needs a positive step value."
+            )
+
+
+@dataclass(frozen=True)
+class UIGroupDefinition:
+    """A stable group used to order parameter controls in Blender's UI."""
+
+    identifier: str
+    label: str
+
+
+@dataclass(frozen=True)
+class AssetUIMetadata:
+    """Blender adapter metadata kept next to the owning asset definition."""
+
+    selection_identifier: str
+    property_group_name: str
+    property_group_type: object
+    material_tuning_property_name: str
+    generate_operator: str
+    regenerate_operator: str
+    parameter_groups: tuple = (UIGroupDefinition("dimensions", "Maße (Meter)"),)
+    icon: str = "OUTLINER_OB_LIGHT"
+
+    def __post_init__(self):
+        if not self.selection_identifier.strip():
+            raise AssetDefinitionError("UI selection identifier cannot be empty.")
+        if not _ASSET_ID_PATTERN.fullmatch(self.property_group_name):
+            raise AssetDefinitionError(
+                f"Invalid Blender property group name: {self.property_group_name!r}."
+            )
+        if not self.generate_operator or not self.regenerate_operator:
+            raise AssetDefinitionError("Generate and regenerate operators are required.")
+        identifiers = [group.identifier for group in self.parameter_groups]
+        if len(identifiers) != len(set(identifiers)):
+            raise AssetDefinitionError("UI group identifiers must be unique.")
+
+
+@dataclass(frozen=True)
+class CollisionStrategy:
+    """Named collision hook invoked by the generic export preparation."""
+
+    identifier: str
+    builder: object
+    description: str = ""
+
+    def __post_init__(self):
+        if not _ASSET_ID_PATTERN.fullmatch(self.identifier):
+            raise AssetDefinitionError(
+                f"Invalid collision strategy identifier: {self.identifier!r}."
+            )
+        if not callable(self.builder):
+            raise AssetDefinitionError("A collision strategy needs a callable builder.")
+
+
+@dataclass(frozen=True)
+class MergeStrategy:
+    """Supported component merge policy for an asset type."""
+
+    identifier: str = "component_or_merged"
+    supports_component_export: bool = True
+    supports_merged_export: bool = True
+    default_merged: bool = True
+
+    def __post_init__(self):
+        if not self.supports_component_export and not self.supports_merged_export:
+            raise AssetDefinitionError("A merge strategy must support at least one mode.")
+        if self.default_merged and not self.supports_merged_export:
+            raise AssetDefinitionError("The default merge mode is not supported.")
+
+
+@dataclass(frozen=True)
+class ExportBehavior:
+    """Stable output names and defaults for non-destructive Unreal export."""
+
+    asset_name: str
+    folder_name: str
+    file_stem: str | None = None
+    supports_fbx: bool = True
+    supports_manifest: bool = True
+
+    def __post_init__(self):
+        if not self.asset_name.startswith("SM_"):
+            raise AssetDefinitionError(
+                f"Unreal asset name must start with 'SM_': {self.asset_name!r}."
+            )
+        if not self.folder_name.strip():
+            raise AssetDefinitionError("An export folder name is required.")
+        if self.file_stem is None:
+            object.__setattr__(self, "file_stem", self.asset_name)
+
+
+@dataclass(frozen=True)
+class AssetDefinition:
+    """Complete registration record shared by UI, lifecycle and export systems."""
+
+    asset_id: str
+    display_name: str
+    category: str
+    generator_factory: object
+    variants: tuple
+    supported_style_presets: tuple
+    parameters: tuple
+    ui: AssetUIMetadata
+    material_roles: tuple
+    material_profile_id: str
+    collision_strategy: CollisionStrategy | None
+    merge_strategy: MergeStrategy
+    export_behavior: ExportBehavior
+    manifest_metadata: object = field(default_factory=dict)
+    validation_rules: tuple = ()
+    validator: object | None = None
+    capabilities: frozenset = field(default_factory=frozenset)
+    generator_version: str = ""
+
+    def __post_init__(self):
+        if not _ASSET_ID_PATTERN.fullmatch(self.asset_id):
+            raise AssetDefinitionError(f"Invalid asset ID: {self.asset_id!r}.")
+        if not self.display_name.strip() or not self.category.strip():
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' needs display name and category."
+            )
+        if not callable(self.generator_factory):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' needs a callable generator factory."
+            )
+        if not self.variants:
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' needs at least one variant."
+            )
+        variant_ids = [variant.identifier for variant in self.variants]
+        if len(variant_ids) != len(set(variant_ids)):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' has duplicate variants."
+            )
+        if not self.supported_style_presets:
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' needs supported style presets."
+            )
+        parameter_names = [parameter.name for parameter in self.parameters]
+        if len(parameter_names) != len(set(parameter_names)):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' has duplicate parameters."
+            )
+        group_ids = {group.identifier for group in self.ui.parameter_groups}
+        invalid_groups = sorted(
+            {parameter.ui_group for parameter in self.parameters} - group_ids
+        )
+        if invalid_groups:
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' references unknown UI groups: "
+                f"{invalid_groups}."
+            )
+        if len(self.material_roles) != len(set(self.material_roles)):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' has duplicate material roles."
+            )
+        if not self.material_profile_id.strip():
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' needs a material profile ID."
+            )
+        if self.validator is not None and not callable(self.validator):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' validator must be callable."
+            )
+        object.__setattr__(self, "variants", tuple(self.variants))
+        object.__setattr__(
+            self, "supported_style_presets", tuple(self.supported_style_presets)
+        )
+        object.__setattr__(self, "parameters", tuple(self.parameters))
+        object.__setattr__(self, "material_roles", tuple(self.material_roles))
+        object.__setattr__(self, "validation_rules", tuple(self.validation_rules))
+        object.__setattr__(self, "capabilities", frozenset(self.capabilities))
+        object.__setattr__(
+            self,
+            "manifest_metadata",
+            MappingProxyType(dict(self.manifest_metadata)),
+        )
+
+    @property
+    def default_variant(self):
+        return self.variants[0].identifier
+
+    def variant(self, identifier):
+        for variant in self.variants:
+            if variant.identifier == identifier:
+                return variant
+        raise AssetDefinitionError(
+            f"Asset '{self.asset_id}' has no variant '{identifier}'."
+        )
+
+    def supports(self, capability):
+        return str(capability) in self.capabilities
+
+    def create_generator(self, **kwargs):
+        generator = self.generator_factory(**kwargs)
+        if getattr(generator, "generator_id", None) != self.asset_id:
+            raise AssetDefinitionError(
+                f"Generator factory for '{self.asset_id}' returned incompatible "
+                f"generator ID {getattr(generator, 'generator_id', None)!r}."
+            )
+        return generator

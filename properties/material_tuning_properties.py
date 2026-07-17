@@ -3,6 +3,7 @@
 import bpy
 from bpy.props import FloatProperty, FloatVectorProperty
 
+from ..assets.registry import get_asset_registry
 from ..materials.material_tuning import (
     DEFAULT_MATERIAL_TUNING,
     LIGHT_COLOR_DEFAULT,
@@ -58,19 +59,27 @@ class BlenderToolMaterialTuningProperties(bpy.types.PropertyGroup):
 
 
 def get_material_tuning_property_group(context, profile_identifier):
-    """Return editable tuning storage for one lamp material profile."""
+    """Return editable tuning storage declared by the registered asset."""
     scene = getattr(context, "scene", None)
     if scene is None:
         raise RuntimeError("No active Blender scene is available.")
     tool_properties = getattr(scene, SCENE_PROPERTY_NAME, None)
     if tool_properties is None:
         raise RuntimeError("BlenderTool settings are not registered.")
-    try:
-        property_name = PROFILE_PROPERTY_NAMES[profile_identifier]
-    except KeyError as exc:
-        raise ValueError(
-            f"Unknown material tuning profile: {profile_identifier}"
-        ) from exc
+    definitions = [
+        definition
+        for definition in get_asset_registry().all()
+        if definition.material_profile_id == profile_identifier
+    ]
+    if definitions:
+        property_name = definitions[0].ui.material_tuning_property_name
+    else:
+        try:
+            property_name = PROFILE_PROPERTY_NAMES[profile_identifier]
+        except KeyError as exc:
+            raise ValueError(
+                f"Unknown material tuning profile: {profile_identifier}"
+            ) from exc
     properties = getattr(tool_properties, property_name, None)
     if properties is None:
         raise RuntimeError(
