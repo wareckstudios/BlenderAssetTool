@@ -79,6 +79,9 @@ from BlenderTool.utils.collection_utils import (  # noqa: E402
     get_generated_objects,
     remove_generated_objects,
 )
+from BlenderTool.tests.unreal_export_smoke import (  # noqa: E402
+    run_unreal_export_tests,
+)
 
 
 PRESETS = (
@@ -941,6 +944,7 @@ def _test_coexistence_and_custom_dimensions(settings):
 
 def main():
     _assert_no_legacy_identifiers()
+    assert BlenderTool.bl_info["version"] == (0, 10, 0)
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
 
@@ -1032,6 +1036,7 @@ def main():
         material_names = _test_material_profiles_and_factory(settings)
         tuning_metrics = _test_material_tuning(settings)
         _test_coexistence_and_custom_dimensions(settings)
+        unreal_export_metrics = run_unreal_export_tests(settings)
 
         assert bpy.ops.blendertool.generate_test_asset() == {"FINISHED"}
         assert get_generated_objects("test_cube")
@@ -1043,6 +1048,7 @@ def main():
         print("RICH_METRICS", rich_metrics)
         print("MANAGED_MATERIALS", material_names)
         print("MATERIAL_TUNING", tuning_metrics)
+        print("UNREAL_EXPORT", unreal_export_metrics)
         print("BLENDERTOOL_SMOKE_TEST_OK")
     finally:
         BlenderTool.unregister()

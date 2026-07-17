@@ -20,6 +20,7 @@ from .classic_street_lamp_properties import (
 )
 from .rich_street_lamp_properties import BlenderToolRichStreetLampProperties
 from .material_tuning_properties import BlenderToolMaterialTuningProperties
+from .export_properties import BlenderToolUnrealExportProperties
 
 
 _PRESET_UPDATE_GUARD = "_blendertool_applying_style_preset"
@@ -242,6 +243,7 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
     )
     bad_material_tuning: PointerProperty(type=BlenderToolMaterialTuningProperties)
     rich_material_tuning: PointerProperty(type=BlenderToolMaterialTuningProperties)
+    unreal_export: PointerProperty(type=BlenderToolUnrealExportProperties)
 
 
 _CLASSES = (
@@ -250,6 +252,7 @@ _CLASSES = (
     BlenderToolBadStreetLampProperties,
     BlenderToolRichStreetLampProperties,
     BlenderToolMaterialTuningProperties,
+    BlenderToolUnrealExportProperties,
     BlenderToolProperties,
 )
 

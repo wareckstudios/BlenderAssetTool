@@ -1,10 +1,11 @@
 # BlenderTool
 
 BlenderTool ist ein modular erweiterbares Blender-Add-on für prozedurale
-3D-Assets. Version 0.9 enthält das gemeinsame Style- und Materialsystem sowie drei klar
+3D-Assets. Version 0.10 enthält das gemeinsame Style- und Materialsystem, einen
+nichtdestruktiven Unreal-FBX-Export sowie drei klar
 getrennte Straßenlaternen-Generatoren: `ClassicStreetLampGenerator` und
-`BadStreetLampGenerator` sowie `RichStreetLampGenerator`. Texturen und
-Exportfunktionen sind bewusst noch nicht enthalten.
+`BadStreetLampGenerator` sowie `RichStreetLampGenerator`. Texturen, LODs und
+eine direkte Unreal-Anbindung sind bewusst noch nicht enthalten.
 
 ## Voraussetzungen und Installation
 
@@ -14,8 +15,8 @@ Exportfunktionen sind bewusst noch nicht enthalten.
 
 Zur Installation den Projektordner als `BlenderTool.zip` packen. Im Archiv
 muss der Ordner `BlenderTool` liegen, dessen oberste Ebene `__init__.py`,
-`generators/`, `materials/`, `operators/`, `properties/`, `styles/`, `ui/` und
-`utils/` enthält. Danach in Blender unter **Edit > Preferences > Add-ons >
+`export/`, `generators/`, `materials/`, `operators/`, `properties/`, `styles/`,
+`ui/` und `utils/` enthält. Danach in Blender unter **Edit > Preferences > Add-ons >
 Install from Disk...** auswählen und aktivieren.
 
 ## Verwendung
@@ -31,6 +32,8 @@ Install from Disk...** auswählen und aktivieren.
 7. **Reset Material Defaults** stellt das ausgewählte Profil wieder her.
 8. **Erzeugte Assets löschen** entfernt alle verwalteten Objekte aus
    `BlenderTool_Generated`.
+9. Unter **Unreal Export** einen existierenden Exportordner wählen, Optionen
+   prüfen und den ausgewählten Typ oder alle drei Lampentypen exportieren.
 
 Classic, Bad und Rich Street Lamp können gleichzeitig in derselben Szene
 existieren. Jeder Typ besitzt eine eigene Generator-ID; **Regenerate** ersetzt
@@ -334,6 +337,144 @@ Das finale Material-Feintuning und die Zielshader werden später in Unreal
 Engine aufgebaut. Die Blender-Materialien dienen als kontrollierte visuelle
 Basis und semantische Vorbereitung, nicht als Unreal-Materialimplementierung.
 
+## Nichtdestruktiver Unreal-Export
+
+Der einklappbare Bereich **Unreal Export** exportiert ausschließlich verwaltete
+Assets der Generator-IDs `classic_street_lamp`, `bad_street_lamp` und
+`rich_street_lamp`. Fremde oder manuell ausgewählte Blender-Objekte werden
+nicht berücksichtigt.
+
+### Verwendung und empfohlene Optionen
+
+1. Einen bereits existierenden und beschreibbaren **Exportordner** auswählen.
+2. Für einen üblichen Unreal-Static-Mesh-Export **Merge Components**, **Apply
+   Modifiers**, **Generate Simple Collision** und **Export JSON Manifest**
+   aktiviert lassen.
+3. Mit **Export Selected Lamp Type** nur den im Lamp Generator gewählten Typ
+   exportieren oder mit **Export All Lamp Types** alle drei Typen schreiben.
+4. **Overwrite Existing Files** nur aktivieren, wenn vorhandene FBX- und
+   JSON-Dateien atomar ersetzt werden dürfen.
+
+Der Einzelexport schreibt `SM_<Lampentyp>.fbx` und optional die gleichnamige
+JSON-Datei direkt in den Exportordner. **Export All Lamp Types** erzeugt:
+
+```text
+<Exportordner>/
+├── ClassicStreetLamp/
+│   ├── SM_ClassicStreetLamp.fbx
+│   └── SM_ClassicStreetLamp.json
+├── BadStreetLamp/
+│   ├── SM_BadStreetLamp.fbx
+│   └── SM_BadStreetLamp.json
+└── RichStreetLamp/
+    ├── SM_RichStreetLamp.fbx
+    └── SM_RichStreetLamp.json
+```
+
+### Nichtdestruktive Vorbereitung
+
+Für jeden Export werden Root-relative Kopien der sichtbaren Mesh-Komponenten
+in einer eindeutig benannten temporären Collection angelegt. Nur diese Kopien
+werden ausgewertet, transformiert, optional zusammengeführt und exportiert.
+Modifier, Meshdaten, Transformationen, Materialien und Custom Properties der
+Originalobjekte bleiben unverändert. Die temporäre Collection sowie alle
+temporären Objekt- und Mesh-Daten werden bei Erfolg und bei Fehlern entfernt.
+
+Die Position und Z-Rotation des Asset-Roots in der Arbeitsszene sind für den
+Export irrelevant. Die Exportkopien werden im lokalen Root-Raum aufgebaut,
+ihre Unterkante auf `Z = 0` normalisiert und mit folgenden Objekttransforms
+geschrieben:
+
+- Location: `0, 0, 0`
+- Rotation: `0, 0, 0`
+- Scale: `1, 1, 1`
+
+Der Pivot des zusammengeführten Hauptmeshes liegt damit am unteren Mittelpunkt
+der Laterne. Die konfigurierte Geometriehöhe bleibt erhalten.
+
+### FBX-Achsen und Maßeinheiten
+
+Die Einstellungen sind zentral in `export/export_config.py` definiert:
+
+| Einstellung | Wert |
+|---|---|
+| Auswahl | nur temporär ausgewählte Exportmeshes |
+| Objekttyp | Mesh |
+| Forward | `-Y` |
+| Up | `Z` |
+| Global Scale | `1.0` |
+| Unit Scale | aktiviert, `FBX_SCALE_UNITS` |
+| Animation | deaktiviert |
+| Kameras/Lichter | nicht exportiert |
+| Modifier im FBX-Operator | deaktiviert, da vorher kontrolliert ausgewertet |
+| Custom Properties | aktiviert |
+| Leaf Bones | deaktiviert |
+
+BlenderTool interpretiert die Generatorwerte als Meter. Die FBX-Unit-Metadaten
+sorgen dafür, dass ein Blender-Meter beim Unreal-Import 100 Zentimetern
+entspricht; der Import Scale bleibt `1.0`.
+
+### Merge und Komponentenmodus
+
+Mit aktiviertem **Merge Components** werden alle sichtbaren Komponenten eines
+Lampentyps zu genau einem Static-Mesh-Objekt verbunden:
+
+- `SM_ClassicStreetLamp`
+- `SM_BadStreetLamp`
+- `SM_RichStreetLamp`
+
+Material-Slots werden anhand der bestehenden Materialdatablocks dedupliziert,
+und die Materialindizes jeder Fläche werden übernommen. Bei deaktiviertem Merge
+werden alle Komponenten gemeinsam in eine FBX-Datei geschrieben, behalten aber
+ihre aussagekräftigen Objektnamen. Modifier können auch in diesem Modus auf den
+temporären Kopien angewendet werden.
+
+### Simple Collision
+
+Collision ist in Version 0.10 nur zusammen mit **Merge Components** vorgesehen.
+Die Option erzeugt wenige geschlossene, konvexe und materiallose Primitive:
+
+- Classic: Sockel, Pfahl und Lampenkopf
+- Bad: Sockel, gerader Pfahlbereich, vereinfachter Kurvenbereich und Kopf
+- Rich: Sockel, Pfahl, Arm und Laternengehäuse
+
+Die Namen folgen der Unreal-Konvention, beispielsweise
+`UCX_SM_ClassicStreetLamp_00`. UCX-Objekte existieren ausschließlich während
+des Exports und werden nie in `BlenderTool_Generated` gespeichert.
+
+### Material-Slots und JSON-Manifest
+
+Blender-Materialien werden unverändert als benannte FBX-Material-Slots
+übergeben. Materialrollen bleiben über Objekt-/Material-Custom-Properties und
+das Manifest dokumentiert. Es findet keine Konvertierung in Unreal-Shader
+statt. Das finale Material sollte in Unreal über eigene Materials und Material
+Instances aufgebaut und den erhaltenen Slots zugewiesen werden.
+
+Das optionale Manifest enthält mindestens:
+
+- Assetname, Generator-ID und BlenderTool-Version
+- tatsächliche Breite, Tiefe und Höhe in Metern
+- Merge- und Collision-Status
+- Materialnamen und semantische Rollen
+- ursprüngliche Komponentennamen und Mesh-Statistiken
+- Style-Preset und vollständigen `StyleConfig`-Snapshot
+- FBX-Achsen-, Unit- und Exportoptionen
+
+Alle Werte sind JSON-kompatibel; das Manifest dient als Dokumentation und
+Vorbereitung einer späteren Unreal-Integration.
+
+### Empfohlene Unreal-Importeinstellungen
+
+- **Import Mesh** aktivieren, **Import Animations** deaktivieren.
+- **Import Uniform Scale** auf `1.0` lassen und Scene Units konvertieren lassen.
+- Bei Merge-Exporten ist kein zusätzliches **Combine Meshes** erforderlich.
+- Bei Komponentenexporten **Combine Meshes** deaktivieren, wenn die einzelnen
+  Objekte getrennt bleiben sollen.
+- **Import Materials** und **Import Textures** deaktivieren, wenn bestehende
+  Unreal-Material-Instances verwendet werden; die Slotnamen bleiben erhalten.
+- Bei UCX-Exporten automatische Collision-Erzeugung deaktivieren und die
+  importierten Custom-Collision-Meshes verwenden.
+
 ## Architektur und Tests
 
 - `generators/base_generator.py`: gemeinsame Collection-, Style- und
@@ -356,11 +497,25 @@ Basis und semantische Vorbereitung, nicht als Unreal-Materialimplementierung.
   und zentrale Wertebereiche.
 - `properties/material_tuning_properties.py`: getrennte Blender-Speicherwerte
   für Classic, Bad und Rich.
+- `export/export_config.py`: unterstützte Generator-IDs, Assetnamen,
+  validierter Snapshot und zentrale Unreal-FBX-Einstellungen.
+- `export/export_preparation.py`: Root-relative Kopien, Modifier-Auswertung,
+  Transform-Normalisierung, Merge und garantierte temporäre Bereinigung.
+- `export/collision_generation.py`: einfache konvexe UCX-Primitiven.
+- `export/fbx_exporter.py`: Auswahlisolation, atomarer FBX-Export,
+  Überschreibschutz und Batch-Orchestrierung.
+- `export/manifest_writer.py`: JSON-kompatible Asset-Metadaten.
+- `properties/export_properties.py`: UI-Speicher und unveränderlicher
+  Exportkonfigurations-Snapshot.
 - `properties/`: getrennte validierte Maß-Snapshots aller drei Lampentypen.
-- `operators/`: getrennte Generate/Regenerate-Pfade sowie Apply/Reset für
-  Material-Tuning.
+- `operators/`: Generate/Regenerate, Material-Tuning und die beiden
+  Unreal-Exportaktionen.
 - `ui/`: typabhängige Maße, gemeinsame Style-Einstellungen und einklappbares
-  Material-Tuning.
+  Material-Tuning sowie Unreal Export.
+- `tests/unreal_export_smoke.py`: Unverändertheits-, Merge-, Batch-, Fehler-
+  und Dateitests.
+- `tests/fbx_roundtrip_test.py`: Reimport in eine eigenständige saubere
+  Blender-Instanz.
 
 Der Headless-Test prüft Standardwerte, alle drei Generatoren und Presets,
 Custom-Maße, Regenerate-Isolation, globale Löschung, Identitätstransformationen,
@@ -369,11 +524,19 @@ Node-Aufbau, erlaubte prozedurale Struktur, Transparenz, Emission,
 Style-Aktualisierung, Apply ohne Geometrieänderung, exakten Reset,
 Profilisolation und Materialwiederverwendung,
 Z-Grenzen, offene Kanten, degenerierte Flächen, doppelte Vertices, Normalen und
-positives Volumen:
+positives Volumen. Zusätzlich werden Einzel- und Batch-FBX, Komponentenmodus,
+Material-Slots, Modifier-Isolation, Root-relative Pivots, UCX-Konvexität,
+Überschreibschutz, Fehlerbereinigung, JSON-Manifeste und der FBX-Roundtrip aller
+drei Lampentypen geprüft:
 
 ```powershell
+blender --background --factory-startup --python tests/addon_installation_test.py
 blender --background --factory-startup --python tests/blender_smoke_test.py
 ```
+
+Der Installationstest verwendet Blenders `addon_utils`-Discovery inklusive
+AST-`literal_eval` für `bl_info` und aktiviert/deaktiviert anschließend das
+vollständige Add-on über `addon_utils.enable()` beziehungsweise `disable()`.
 
 ## Aktuelle Einschränkungen
 
@@ -382,7 +545,15 @@ blender --background --factory-startup --python tests/blender_smoke_test.py
 - Kein Rost, Schmutz, Verschleiß oder Flackern.
 - Die Bad Street Lamp besitzt kein separates Glühbirnen-Mesh; ihre warme
   Lichtwirkung wird derzeit über die trübe Glaskuppel dargestellt.
-- Kein FBX- oder Unreal-Export, keine Unreal-Materialien, Collision oder LODs.
+- Keine automatische Unreal-Materialerzeugung, keine Textur-Bakes und kein
+  direkter Import in ein Unreal-Projekt.
+- Keine LOD-Erzeugung; Collision besteht bewusst nur aus wenigen groben,
+  konvexen UCX-Primitiven.
+- Simple Collision wird nur bei aktiviertem Merge Components unterstützt.
+- Der Export verarbeitet ausschließlich die drei unterstützten
+  BlenderTool-Generator-IDs, keine beliebigen fremden Szenenobjekte.
+- Der Komponentenmodus erzeugt mehrere Objekte in einer FBX-Datei; die genaue
+  Aufteilung in Unreal hängt von dessen Importoption **Combine Meshes** ab.
 - Einzelne Bauteile überlappen kontrolliert an ihren Verbindungen und sind
   nicht zu einem einzigen Mesh verschmolzen.
 - Extreme, untereinander unplausible Maßkombinationen werden beim Erzeugen mit

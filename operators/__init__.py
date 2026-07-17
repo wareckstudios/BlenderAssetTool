@@ -21,6 +21,10 @@ from .material_tuning import (
     BLENDERTOOL_OT_apply_material_tuning,
     BLENDERTOOL_OT_reset_material_defaults,
 )
+from .export_unreal_asset import (
+    BLENDERTOOL_OT_export_all_lamp_types,
+    BLENDERTOOL_OT_export_selected_lamp_type,
+)
 
 
 _CLASSES = (
@@ -29,6 +33,8 @@ _CLASSES = (
     BLENDERTOOL_OT_reset_style_preset,
     BLENDERTOOL_OT_apply_material_tuning,
     BLENDERTOOL_OT_reset_material_defaults,
+    BLENDERTOOL_OT_export_selected_lamp_type,
+    BLENDERTOOL_OT_export_all_lamp_types,
     BLENDERTOOL_OT_generate_classic_street_lamp,
     BLENDERTOOL_OT_regenerate_classic_street_lamp,
     BLENDERTOOL_OT_generate_bad_street_lamp,

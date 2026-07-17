@@ -2,6 +2,11 @@
 
 import bpy
 
+from ..export.export_config import (
+    ALL_LAMP_GENERATOR_IDS,
+    EXPORT_MODE_ALL,
+    get_asset_export_spec,
+)
 from ..materials.material_profiles import get_material_profile
 from ..properties.material_tuning_properties import (
     get_material_tuning_property_group,
@@ -276,4 +281,72 @@ class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
         actions.operator(
             "blendertool.reset_material_defaults",
             icon="FILE_REFRESH",
+        )
+
+
+class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
+    """Display non-destructive FBX and manifest export controls."""
+
+    bl_idname = "BLENDERTOOL_PT_unreal_export"
+    bl_label = "Unreal Export"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "BlenderTool"
+    bl_parent_id = "BLENDERTOOL_PT_main_panel"
+    bl_order = 3
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        scene = getattr(context, "scene", None)
+        settings = getattr(scene, SCENE_PROPERTY_NAME, None)
+        export = getattr(settings, "unreal_export", None)
+        if export is None:
+            layout.label(text="Unreal-Export nicht verfügbar", icon="ERROR")
+            return
+
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        layout.prop(export, "export_directory")
+        layout.prop(export, "export_mode")
+
+        options = layout.box()
+        options.label(text="Export Preparation")
+        options.prop(export, "merge_components")
+        options.prop(export, "apply_modifiers")
+        collision_row = options.row()
+        collision_row.enabled = export.merge_components
+        collision_row.prop(export, "generate_simple_collision")
+        options.prop(export, "export_json_manifest")
+        options.prop(export, "overwrite_existing_files")
+
+        preview = layout.box()
+        preview.label(text="Expected Output", icon="FILE")
+        if export.export_mode == EXPORT_MODE_ALL:
+            for generator_id in ALL_LAMP_GENERATOR_IDS:
+                spec = get_asset_export_spec(generator_id)
+                preview.label(
+                    text=f"{spec.folder_name}/{spec.fbx_filename}",
+                    icon="DOT",
+                )
+        else:
+            try:
+                generator_id = get_profile_identifier_for_asset_type(
+                    settings.lamp_asset_type
+                )
+                spec = get_asset_export_spec(generator_id)
+                preview.label(text=spec.fbx_filename, icon="DOT")
+                if export.export_json_manifest:
+                    preview.label(text=spec.manifest_filename, icon="DOT")
+            except (RuntimeError, ValueError) as exc:
+                preview.label(text=str(exc), icon="ERROR")
+
+        actions = layout.column(align=True)
+        actions.operator(
+            "blendertool.export_selected_lamp_type",
+            icon="EXPORT",
+        )
+        actions.operator(
+            "blendertool.export_all_lamp_types",
+            icon="EXPORT",
         )
