@@ -75,6 +75,55 @@ MATERIAL_TUNING_SPECS = MappingProxyType(
             1.50,
             1.0,
         ),
+        "wood_brightness": MaterialTuningSpec(
+            "Holz-Helligkeit",
+            "Skaliert die Helligkeit des Holzprofils in kontrolliertem Rahmen",
+            0.65,
+            1.35,
+            1.0,
+        ),
+        "wood_saturation": MaterialTuningSpec(
+            "Holz-Sättigung",
+            "Skaliert die Sättigung des Holzprofils",
+            0.50,
+            1.50,
+            1.0,
+        ),
+        "wood_roughness_offset": MaterialTuningSpec(
+            "Holz-Rauheit",
+            "Kleine Abweichung der profiltypischen Holz-Rauheit",
+            -0.20,
+            0.20,
+            0.0,
+        ),
+        "wood_grain_strength": MaterialTuningSpec(
+            "Maserungsstärke",
+            "Skaliert den Kontrast der prozeduralen Holzmaserung",
+            0.0,
+            2.0,
+            1.0,
+        ),
+        "wood_grain_scale": MaterialTuningSpec(
+            "Maserungsskalierung",
+            "Skaliert die prozedurale Holzmaserung",
+            0.50,
+            2.0,
+            1.0,
+        ),
+        "wood_bump_strength": MaterialTuningSpec(
+            "Holz-Bump-Stärke",
+            "Skaliert das subtile Relief der Holzmaserung",
+            0.0,
+            2.0,
+            1.0,
+        ),
+        "wood_aging": MaterialTuningSpec(
+            "Holz-Alterung",
+            "Fügt kontrollierte Abdunklung und Rauheit hinzu",
+            0.0,
+            1.0,
+            0.0,
+        ),
     }
 )
 
@@ -100,6 +149,13 @@ class MaterialTuningConfig:
     glass_transmission_offset: float = 0.0
     light_color: tuple = LIGHT_COLOR_DEFAULT
     emission_strength_scale: float = 1.0
+    wood_brightness: float = 1.0
+    wood_saturation: float = 1.0
+    wood_roughness_offset: float = 0.0
+    wood_grain_strength: float = 1.0
+    wood_grain_scale: float = 1.0
+    wood_bump_strength: float = 1.0
+    wood_aging: float = 0.0
 
     def __post_init__(self):
         for name, spec in MATERIAL_TUNING_SPECS.items():

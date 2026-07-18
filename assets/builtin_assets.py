@@ -1,4 +1,4 @@
-"""Local registrations for BlenderTool's three shipped street-lamp assets."""
+"""Bootstrap registrations for BlenderTool's shipped asset definitions."""
 
 from ..export.collision_generation import (
     classic_street_lamp_collision,
@@ -41,6 +41,7 @@ from .model import (
     UIGroupDefinition,
     VariantDefinition,
 )
+from .park_bench import build_park_bench_definition
 
 
 _COMMON_CAPABILITIES = frozenset(
@@ -227,4 +228,5 @@ def build_builtin_asset_definitions():
             validator=get_rich_street_lamp_dimensions,
             design_family="decorative_hanging",
         ),
+        build_park_bench_definition(),
     )

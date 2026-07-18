@@ -18,6 +18,7 @@ EXPORT_ROLE_PROPERTY = "blender_tool_export_role"
 COLLISION_ROLE_PROPERTY = "blender_tool_collision_role"
 TEMPORARY_PROPERTY = "blender_tool_temporary"
 CANONICAL_NAME_PROPERTY = "blender_tool_canonical_name"
+PARAMETER_VALUES_PROPERTY = "blender_tool_parameter_values"
 
 EXPORT_ROLE_NONE = "NONE"
 EXPORT_ROLE_VISIBLE = "VISIBLE"
@@ -103,7 +104,10 @@ def tag_asset_hierarchy(
             asset_id=asset_id,
             variant=variant,
             instance_id=resolved_instance_id,
-            component_role=component_role_from_name(child.name),
+            component_role=child.get(
+                COMPONENT_ROLE_PROPERTY,
+                component_role_from_name(child.name),
+            ),
             export_role=export_role,
             generator_version=generator_version,
         )

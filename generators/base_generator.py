@@ -1,11 +1,16 @@
 """Generic lifecycle contract used by every registered BlenderTool generator."""
 
+from dataclasses import asdict, is_dataclass
+import json
+from collections.abc import Mapping
+
 from ..assets.metadata import (
     ASSET_VARIANT_PROPERTY,
     EXPORT_ROLE_HELPER,
     EXPORT_ROLE_NONE,
     EXPORT_ROLE_VISIBLE,
     TEMPORARY_PROPERTY,
+    PARAMETER_VALUES_PROPERTY,
     apply_object_metadata,
     migrate_legacy_hierarchy,
     new_instance_id,
@@ -31,6 +36,7 @@ class BaseGenerator:
         self._requested_instance_id = instance_id
         self._active_variant = None
         self._active_instance_id = None
+        self._active_parameters = None
 
     def asset_definition(self):
         """Return this generator's immutable registration record."""
@@ -57,7 +63,7 @@ class BaseGenerator:
         )
         self._active_variant = resolved_variant
         self._active_instance_id = resolved_instance_id
-        self.validate(context)
+        self._active_parameters = self.validate(context)
         root = self.build_asset(context)
         if root is None:
             raise RuntimeError(
@@ -70,6 +76,17 @@ class BaseGenerator:
             resolved_instance_id,
             generator_version=definition.generator_version,
         )
+        serialized_parameters = self.get_manifest_parameters(
+            self._active_parameters,
+            root,
+        )
+        if serialized_parameters:
+            root[PARAMETER_VALUES_PROPERTY] = json.dumps(
+                serialized_parameters,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
         if not self.get_components(root=root):
             remove_objects([root])
             raise RuntimeError(
@@ -158,7 +175,33 @@ class BaseGenerator:
         """Return an immutable style snapshot shared by all generators."""
         return get_style_settings(context)
 
-    def tag_generated_object(self, obj):
+    @staticmethod
+    def _parameter_values(snapshot):
+        """Return JSON-compatible scalar generator inputs for manifests."""
+        if snapshot is None:
+            return {}
+        if is_dataclass(snapshot):
+            values = asdict(snapshot)
+        elif isinstance(snapshot, Mapping):
+            values = dict(snapshot)
+        else:
+            names = getattr(snapshot, "__annotations__", {})
+            values = {
+                name: getattr(snapshot, name)
+                for name in names
+                if hasattr(snapshot, name)
+            }
+        output = {}
+        for name, value in values.items():
+            if isinstance(value, (bool, int, float, str)) or value is None:
+                output[str(name)] = value
+        return output
+
+    def get_manifest_parameters(self, snapshot, root):
+        """Return effective JSON-compatible parameters for the built variant."""
+        return self._parameter_values(snapshot)
+
+    def tag_generated_object(self, obj, *, component_role=None):
         """Attach complete ownership as soon as a generator creates an object."""
         if obj is None:
             raise ValueError("Cannot tag an empty object reference.")
@@ -174,7 +217,11 @@ class BaseGenerator:
             asset_id=self.generator_id,
             variant=variant,
             instance_id=instance_id,
-            component_role="ROOT" if is_root else component_role_from_name(obj.name),
+            component_role=(
+                "ROOT"
+                if is_root
+                else component_role or component_role_from_name(obj.name)
+            ),
             export_role=export_role,
         )
 

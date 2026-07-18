@@ -80,7 +80,7 @@ def main():
     assert "BlenderTool" in discovered
     metadata_module = discovered["BlenderTool"]
     assert metadata_module.bl_info["name"] == "BlenderTool"
-    assert metadata_module.bl_info["version"] == (0, 11, 0)
+    assert metadata_module.bl_info["version"] == (0, 12, 0)
 
     installed_init = Path(metadata_module.__file__).resolve()
     isolated_scripts = Path(os.environ["BLENDER_USER_SCRIPTS"]).resolve()
@@ -99,7 +99,7 @@ def main():
     assert module is not None, errors
     assert not errors, errors
     assert Path(module.__file__).resolve() == installed_init
-    assert module.bl_info["version"] == (0, 11, 0)
+    assert module.bl_info["version"] == (0, 12, 0)
     assert addon_utils.check("BlenderTool") == (False, True)
 
     from BlenderTool.export.export_config import BLENDER_TOOL_VERSION
@@ -122,15 +122,35 @@ def main():
         BLENDERTOOL_PT_unreal_export,
     )
 
-    assert ADDON_VERSION == (0, 11, 0)
-    assert ADDON_VERSION_STRING == "0.11.0"
-    assert BLENDER_TOOL_VERSION == "0.11.0"
+    assert ADDON_VERSION == (0, 12, 0)
+    assert ADDON_VERSION_STRING == "0.12.0"
+    assert BLENDER_TOOL_VERSION == "0.12.0"
     assert hasattr(bpy.types.Scene, "blender_tool")
     assert get_asset_registry().ids() == BUILTIN_ASSET_IDS
     for registered_class in registered_classes:
         assert registered_class.is_registered, registered_class.__name__
     for identifier in REQUIRED_OPERATOR_IDS:
         _assert_operator_registered(identifier)
+
+    settings = bpy.context.scene.blender_tool
+    settings.lamp_asset_type = "PARK_BENCH"
+    settings.asset_variant = "backless"
+    assert bpy.ops.blendertool.generate_registered_asset(
+        asset_id="park_bench"
+    ) == {"FINISHED"}
+    from BlenderTool.utils.collection_utils import (
+        get_generated_objects,
+        remove_generated_objects,
+    )
+
+    installed_bench = get_generated_objects("park_bench")
+    assert installed_bench
+    root = next(obj for obj in installed_bench if obj.type == "EMPTY")
+    assert root["blender_tool_asset_variant"] == "backless"
+    assert {child["blender_tool_component_role"] for child in root.children}.issuperset(
+        {"SEAT_SLATS", "LEFT_SUPPORT", "RIGHT_SUPPORT"}
+    )
+    remove_generated_objects()
 
     disable_result = addon_utils.disable(
         "BlenderTool",

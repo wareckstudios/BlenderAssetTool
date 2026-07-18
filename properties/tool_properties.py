@@ -29,7 +29,9 @@ _PRESET_ITEMS = tuple(
 CLASSIC_STREET_LAMP_ASSET_TYPE = "CLASSIC_STREET_LAMP"
 BAD_STREET_LAMP_ASSET_TYPE = "BAD_STREET_LAMP"
 RICH_STREET_LAMP_ASSET_TYPE = "RICH_STREET_LAMP"
+PARK_BENCH_ASSET_TYPE = "PARK_BENCH"
 _ASSET_TYPE_ITEMS_CACHE = ()
+_ASSET_VARIANT_ITEMS_CACHE = ()
 
 
 def _registered_asset_type_items(_self, _context):
@@ -44,6 +46,25 @@ def _registered_asset_type_items(_self, _context):
         for definition in get_asset_registry().all()
     )
     return _ASSET_TYPE_ITEMS_CACHE
+
+
+def _registered_asset_variant_items(settings, _context):
+    """Build variant choices for the currently selected registered asset."""
+    global _ASSET_VARIANT_ITEMS_CACHE
+    definitions = get_asset_registry().all()
+    if not definitions:
+        _ASSET_VARIANT_ITEMS_CACHE = (("default", "Standard", ""),)
+        return _ASSET_VARIANT_ITEMS_CACHE
+    selection = getattr(settings, "lamp_asset_type", "")
+    try:
+        definition = get_asset_registry().get_by_selection_identifier(selection)
+    except RuntimeError:
+        definition = definitions[0]
+    _ASSET_VARIANT_ITEMS_CACHE = tuple(
+        (variant.identifier, variant.label, variant.description)
+        for variant in definition.variants
+    )
+    return _ASSET_VARIANT_ITEMS_CACHE
 
 
 class _SelectionProfileMapping(Mapping):
@@ -241,6 +262,11 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
         description="Wählt den zu konfigurierenden Asset-Generator",
         items=_registered_asset_type_items,
     )
+    asset_variant: EnumProperty(
+        name="Variante",
+        description="Wählt die Konstruktionsvariante des registrierten Assets",
+        items=_registered_asset_variant_items,
+    )
     unreal_export: PointerProperty(type=BlenderToolUnrealExportProperties)
 
 
@@ -294,6 +320,27 @@ def get_selected_asset_id(context):
     return get_asset_id_for_asset_type(settings.lamp_asset_type)
 
 
+def get_selected_asset_variant(context, asset_id=None):
+    """Return a valid selected variant or the definition's stable default."""
+    settings = get_tool_properties(context)
+    definition = (
+        get_asset_registry().get(asset_id)
+        if asset_id is not None
+        else get_asset_registry().get_by_selection_identifier(settings.lamp_asset_type)
+    )
+    selected_definition = get_asset_registry().get_by_selection_identifier(
+        settings.lamp_asset_type
+    )
+    if selected_definition.asset_id != definition.asset_id:
+        return definition.default_variant
+    value = str(getattr(settings, "asset_variant", ""))
+    try:
+        definition.variant(value)
+    except ValueError:
+        return definition.default_variant
+    return value
+
+
 def register():
     definitions = get_asset_registry().all()
     if not definitions:
@@ -306,6 +353,11 @@ def register():
         description="Wählt den zu konfigurierenden Asset-Generator",
         items=asset_items,
         default=asset_items[0][0],
+    )
+    annotations["asset_variant"] = EnumProperty(
+        name="Variante",
+        description="Wählt die Konstruktionsvariante des registrierten Assets",
+        items=_registered_asset_variant_items,
     )
     asset_property_classes = []
     for definition in definitions:

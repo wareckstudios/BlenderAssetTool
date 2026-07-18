@@ -56,6 +56,13 @@ class BlenderToolMaterialTuningProperties(bpy.types.PropertyGroup):
         default=LIGHT_COLOR_DEFAULT,
     )
     emission_strength_scale: _scalar_property("emission_strength_scale")
+    wood_brightness: _scalar_property("wood_brightness")
+    wood_saturation: _scalar_property("wood_saturation")
+    wood_roughness_offset: _scalar_property("wood_roughness_offset")
+    wood_grain_strength: _scalar_property("wood_grain_strength")
+    wood_grain_scale: _scalar_property("wood_grain_scale")
+    wood_bump_strength: _scalar_property("wood_bump_strength")
+    wood_aging: _scalar_property("wood_aging")
 
 
 def get_material_tuning_property_group(context, profile_identifier):

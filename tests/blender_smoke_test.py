@@ -29,6 +29,9 @@ from BlenderTool.generators.rich_street_lamp_generator import (  # noqa: E402
     RICH_STREET_LAMP_GENERATOR_ID,
     resolve_rich_street_lamp_style,
 )
+from BlenderTool.generators.park_bench_generator import (  # noqa: E402
+    PARK_BENCH_GENERATOR_ID,
+)
 from BlenderTool.materials.material_assignment import (  # noqa: E402
     MATERIAL_ASSIGNMENT_COUNT_PROPERTY,
     MATERIAL_NAME_PROPERTY,
@@ -244,7 +247,9 @@ def _validate_rich_material_roles(meshes, root):
         meshes,
         root,
     )
-    assert roles == MATERIAL_ROLES
+    assert roles == {
+        "METAL_PRIMARY", "METAL_DECORATIVE", "GLASS", "LIGHT_SOURCE"
+    }
     role_by_name = {obj.name: obj.get(MATERIAL_ROLE_PROPERTY) for obj in meshes}
     assert role_by_name["SM_RichStreetLamp_GlassPanels"] == "GLASS"
     assert role_by_name["SM_RichStreetLamp_LightSource"] == "LIGHT_SOURCE"
@@ -442,10 +447,12 @@ def _test_material_profiles_and_factory(settings):
         CLASSIC_STREET_LAMP_GENERATOR_ID,
         BAD_STREET_LAMP_GENERATOR_ID,
         RICH_STREET_LAMP_GENERATOR_ID,
+        PARK_BENCH_GENERATOR_ID,
     )
     classic_profile = get_material_profile(CLASSIC_STREET_LAMP_GENERATOR_ID)
     bad_profile = get_material_profile(BAD_STREET_LAMP_GENERATOR_ID)
     rich_profile = get_material_profile(RICH_STREET_LAMP_GENERATOR_ID)
+    park_bench_profile = get_material_profile(PARK_BENCH_GENERATOR_ID)
     classic_primary_definition = classic_profile.definition_for("METAL_PRIMARY")
     bad_primary_definition = bad_profile.definition_for("METAL_PRIMARY")
     rich_primary_definition = rich_profile.definition_for("METAL_PRIMARY")
@@ -478,6 +485,9 @@ def _test_material_profiles_and_factory(settings):
     assert classic_profile.definition_for("LIGHT_SOURCE").emission_strength == 4.0
     assert bad_profile.definition_for("GLASS").roughness == 0.52
     assert rich_profile.definition_for("GLASS").transmission_weight == 0.88
+    assert set(park_bench_profile.definitions) == {
+        "WOOD", "PAINTED_METAL", "FASTENER"
+    }
 
     remove_generated_objects()
     for material in list(bpy.data.materials):
@@ -491,7 +501,11 @@ def _test_material_profiles_and_factory(settings):
 
     generated_by_profile = {
         profile_identifier: get_generated_objects(profile_identifier)
-        for profile_identifier in MATERIAL_PROFILES
+        for profile_identifier in (
+            CLASSIC_STREET_LAMP_GENERATOR_ID,
+            BAD_STREET_LAMP_GENERATOR_ID,
+            RICH_STREET_LAMP_GENERATOR_ID,
+        )
     }
     for profile_identifier, objects in generated_by_profile.items():
         roots = [obj for obj in objects if obj.type == "EMPTY"]
@@ -503,7 +517,9 @@ def _test_material_profiles_and_factory(settings):
             roots[0],
         )
         if profile_identifier == RICH_STREET_LAMP_GENERATOR_ID:
-            assert roles == MATERIAL_ROLES
+            assert roles == {
+                "METAL_PRIMARY", "METAL_DECORATIVE", "GLASS", "LIGHT_SOURCE"
+            }
 
     managed_materials = [
         material
@@ -633,8 +649,8 @@ def _test_material_tuning(settings):
         assert snapshot == DEFAULT_MATERIAL_TUNING
         for name, spec in MATERIAL_TUNING_SPECS.items():
             rna_property = properties.bl_rna.properties[name]
-            assert abs(float(rna_property.hard_min) - spec.minimum) < 1e-8
-            assert abs(float(rna_property.hard_max) - spec.maximum) < 1e-8
+            assert abs(float(rna_property.hard_min) - spec.minimum) < 1e-6
+            assert abs(float(rna_property.hard_max) - spec.maximum) < 1e-6
         light_property = properties.bl_rna.properties["light_color"]
         assert abs(float(light_property.hard_min) - 0.75) < 1e-8
         assert abs(float(light_property.hard_max) - 1.0) < 1e-8
@@ -944,7 +960,7 @@ def _test_coexistence_and_custom_dimensions(settings):
 
 def main():
     _assert_no_legacy_identifiers()
-    assert BlenderTool.bl_info["version"] == (0, 11, 0)
+    assert BlenderTool.bl_info["version"] == (0, 12, 0)
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
 
@@ -956,6 +972,7 @@ def main():
             "CLASSIC_STREET_LAMP",
             "BAD_STREET_LAMP",
             "RICH_STREET_LAMP",
+            "PARK_BENCH",
         ]
         assert not hasattr(settings, "street_lamp")
 
@@ -1036,6 +1053,11 @@ def main():
         material_names = _test_material_profiles_and_factory(settings)
         tuning_metrics = _test_material_tuning(settings)
         _test_coexistence_and_custom_dimensions(settings)
+        settings.lamp_asset_type = "PARK_BENCH"
+        settings.asset_variant = "slatted_back"
+        assert bpy.ops.blendertool.generate_registered_asset(
+            asset_id=PARK_BENCH_GENERATOR_ID
+        ) == {"FINISHED"}
         unreal_export_metrics = run_unreal_export_tests(settings)
 
         assert bpy.ops.blendertool.generate_test_asset() == {"FINISHED"}

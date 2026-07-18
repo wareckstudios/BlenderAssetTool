@@ -39,6 +39,8 @@ class MaterialDefinition:
     roughness_variation: float = 0.0
     noise_scale: float = 32.0
     bump_strength: float = 0.0
+    grain_strength: float = 0.0
+    grain_scale: float = 6.0
 
     def __post_init__(self):
         if not self.label:
@@ -67,6 +69,10 @@ class MaterialDefinition:
             raise ValueError("noise_scale must be between 0.1 and 500.")
         if not 0.0 <= float(self.bump_strength) <= 0.1:
             raise ValueError("bump_strength must be between 0 and 0.1.")
+        if not 0.0 <= float(self.grain_strength) <= 1.0:
+            raise ValueError("grain_strength must be between 0 and 1.")
+        if not 0.1 <= float(self.grain_scale) <= 100.0:
+            raise ValueError("grain_scale must be between 0.1 and 100.")
 
 
 @dataclass(frozen=True)
@@ -85,12 +91,11 @@ class MaterialProfile:
             normalize_material_role(role): definition
             for role, definition in dict(self.definitions).items()
         }
-        if set(normalized) != MATERIAL_ROLES:
-            missing = MATERIAL_ROLES - set(normalized)
+        if not normalized or not set(normalized).issubset(MATERIAL_ROLES):
             extra = set(normalized) - MATERIAL_ROLES
             raise ValueError(
                 f"Profile '{self.identifier}' has invalid roles; "
-                f"missing={sorted(missing)}, extra={sorted(extra)}."
+                f"extra={sorted(extra)}."
             )
         if not all(isinstance(value, MaterialDefinition) for value in normalized.values()):
             raise TypeError("Profile definitions must be MaterialDefinition values.")
@@ -246,6 +251,48 @@ _PROFILE_SEQUENCE = (
                 roughness=0.24,
                 emission_color=(1.0, 0.24, 0.028, 1.0),
                 emission_strength=5.0,
+            ),
+        },
+    ),
+    _profile(
+        "park_bench",
+        "Park Bench",
+        "ParkBench",
+        {
+            MaterialRole.WOOD: MaterialDefinition(
+                "Geöltes Parkbankholz",
+                (0.34, 0.12, 0.035, 1.0),
+                metallic=0.0,
+                roughness=0.56,
+                coat_weight=0.10,
+                coat_roughness=0.28,
+                roughness_variation=0.08,
+                noise_scale=7.0,
+                bump_strength=0.018,
+                grain_strength=0.42,
+                grain_scale=7.5,
+            ),
+            MaterialRole.PAINTED_METAL: MaterialDefinition(
+                "Anthrazit lackierter Stahl",
+                (0.045, 0.055, 0.060, 1.0),
+                metallic=0.62,
+                roughness=0.40,
+                coat_weight=0.18,
+                coat_roughness=0.20,
+                roughness_variation=0.035,
+                noise_scale=44.0,
+                bump_strength=0.003,
+            ),
+            MaterialRole.FASTENER: MaterialDefinition(
+                "Verzinkte Befestigungen",
+                (0.36, 0.39, 0.41, 1.0),
+                metallic=0.88,
+                roughness=0.30,
+                coat_weight=0.04,
+                coat_roughness=0.16,
+                roughness_variation=0.018,
+                noise_scale=58.0,
+                bump_strength=0.0015,
             ),
         },
     ),

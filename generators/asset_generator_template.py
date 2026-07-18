@@ -11,6 +11,7 @@ from ..assets.model import (
     VariantDefinition,
 )
 from .base_generator import BaseGenerator
+from ..version import ADDON_VERSION_STRING
 
 
 TEMPLATE_ASSET_ID = "example_asset"
@@ -93,7 +94,7 @@ def build_template_asset_definition(
                 "json_manifest",
             }
         ),
-        generator_version="0.11.0",
+        generator_version=ADDON_VERSION_STRING,
     )
 
 

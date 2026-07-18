@@ -15,6 +15,9 @@ class MaterialRole(str, Enum):
     METAL_DECORATIVE = "METAL_DECORATIVE"
     GLASS = "GLASS"
     LIGHT_SOURCE = "LIGHT_SOURCE"
+    WOOD = "WOOD"
+    PAINTED_METAL = "PAINTED_METAL"
+    FASTENER = "FASTENER"
 
 
 MATERIAL_ROLES = frozenset(role.value for role in MaterialRole)

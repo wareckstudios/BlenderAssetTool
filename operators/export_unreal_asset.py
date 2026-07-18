@@ -19,8 +19,8 @@ class BLENDERTOOL_OT_export_selected_lamp_type(bpy.types.Operator):
     """Export only the lamp selected in the generator UI."""
 
     bl_idname = "blendertool.export_selected_lamp_type"
-    bl_label = "Export Selected Lamp Type"
-    bl_description = "Exportiert den ausgewählten Lampentyp nichtdestruktiv als Unreal-FBX"
+    bl_label = "Export Selected Asset"
+    bl_description = "Exportiert den ausgewählten Asset-Typ nichtdestruktiv als Unreal-FBX"
     bl_options = {"REGISTER"}
 
     def execute(self, context):
@@ -41,8 +41,8 @@ class BLENDERTOOL_OT_export_all_lamp_types(bpy.types.Operator):
     """Export all supported generated lamps to separate directories."""
 
     bl_idname = "blendertool.export_all_lamp_types"
-    bl_label = "Export All Lamp Types"
-    bl_description = "Exportiert alle erzeugten Lampentypen in getrennte Unterordner"
+    bl_label = "Export All Assets"
+    bl_description = "Exportiert alle erzeugten registrierten Assets in getrennte Unterordner"
     bl_options = {"REGISTER"}
 
     def execute(self, context):

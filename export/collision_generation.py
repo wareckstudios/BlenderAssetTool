@@ -93,6 +93,16 @@ def _box_geometry(minimum, maximum):
     return vertices, faces
 
 
+def component_bounds(components, vertex_filter=None):
+    """Public role-based bounds helper for locally registered strategies."""
+    return _bounds(tuple(components), vertex_filter)
+
+
+def box_geometry(minimum, maximum):
+    """Public closed box primitive for locally registered strategies."""
+    return _box_geometry(minimum, maximum)
+
+
 def _cylinder_geometry(minimum, maximum, sides=8):
     minimum, maximum = _padded_bounds(minimum, maximum)
     center_x = (minimum[0] + maximum[0]) * 0.5

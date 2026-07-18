@@ -2,15 +2,16 @@
 
 ## Überblick
 
-BlenderTool 0.11 besitzt ein registrierungsbasiertes Asset-Framework. Ein
+BlenderTool 0.12 besitzt ein registrierungsbasiertes Asset-Framework. Ein
 Asset-Typ liefert seine Geometrie selbst, beschreibt aber Parameter, Varianten,
 Materialrollen, Collision, Merge, Export, Manifest und UI in genau einer
 `AssetDefinition`. Die gemeinsame Infrastruktur übernimmt Registrierung,
 Validierung des Vertrags, Generate/Regenerate/Delete, Ownership-Metadaten,
 UI-Darstellung, temporäre Exportkopien, Merge, Manifest und Cleanup.
 
-Die drei ausgelieferten Typen `classic_street_lamp`, `bad_street_lamp` und
-`rich_street_lamp` sind Referenzimplementierungen. Das kopierbare, absichtlich
+Die drei ausgelieferten Lampentypen und `park_bench` sind
+Referenzimplementierungen. Die Parkbank zeigt als erster strukturell anderer
+Typ Varianten, Holzrollen und lokale rollenbasierte Collision. Das kopierbare, absichtlich
 nicht registrierte Gerüst liegt in
 `generators/asset_generator_template.py`.
 
@@ -22,8 +23,8 @@ Die für Erweiterungen relevanten Dateien sind:
   Varianten, UI-, Collision-, Merge- und Exportbeschreibung).
 - `assets/registry.py`: zentrale `AssetRegistry` und der Prozess-Singleton
   `ASSET_REGISTRY`.
-- `assets/builtin_assets.py`: lokale Definitionen der drei mitgelieferten
-  Asset-Typen und die Bootstrap-Liste.
+- `assets/builtin_assets.py`: Lampendefinitionen und zentrale Bootstrap-Liste;
+  umfangreichere Definitionen dürfen wie `assets/park_bench.py` lokal liegen.
 - `assets/metadata.py`: Custom-Property-Vertrag, UUIDs und defensive Migration
   alter 0.10-Hierarchien.
 - `assets/naming.py`: kanonische Objekt-, Collection- und Exportnamen.
@@ -144,7 +145,7 @@ class MyAssetGenerator(BaseGenerator):
         # Mesh erzeugen, linken und parenten.
         component.parent = root
         set_material_role(component, MaterialRole.METAL_PRIMARY)
-        self.tag_generated_object(component)
+        self.tag_generated_object(component, component_role="BODY")
 
         root["blender_tool_part_count"] = 1
         style = self.get_style_settings(context)
@@ -165,14 +166,16 @@ Geometrie. Nicht überschrieben werden sollen:
 Der Basisklasse gehören UUID-Erzeugung, Variantenprüfung, finale Metadaten,
 isolierte Transaktion, Namenskanonisierung und Lifecycle-Dispatch. Der
 Generator führt bei einem Fehler seine in diesem Aufruf bereits erzeugten
-Objekte und Mesh-Datablocks zurück. Die drei Lampengeneratoren zeigen das
-Muster `created_objects` plus `remove_objects(...)` im Exception-Pfad.
+Objekte und Mesh-Datablocks zurück. Lampen und Parkbank zeigen das Muster
+`created_objects` plus `remove_objects(...)` im Exception-Pfad.
 
 ### 4. Komponentenrollen und Materialien setzen
 
 Eine Komponente wird direkt nach Erstellung an den Root geparentet und mit
-`self.tag_generated_object(component)` markiert. Der gemeinsame Abschluss
-setzt daraus eine stabile `blender_tool_component_role`. Collision und Export
+`self.tag_generated_object(component, component_role="SEMANTIC_ROLE")`
+markiert. Die Namensableitung bleibt nur als kompatibler Fallback bestehen.
+Der gemeinsame Abschluss bewahrt die stabile `blender_tool_component_role`.
+Collision und Export
 verwenden diese Rolle und Ownership-Metadaten, nicht den Objektnamen als
 Eigentumsquelle.
 
@@ -184,10 +187,15 @@ Vor `assign_materials()` erhält jedes sichtbare Mesh mit
 - `METAL_DECORATIVE`;
 - `GLASS`;
 - `LIGHT_SOURCE`.
+- `WOOD`;
+- `PAINTED_METAL`;
+- `FASTENER`.
 
-Neue Materialsemantiken werden zuerst dort ergänzt. Danach wird ein
-vollständiges Profil nach dem Muster in `materials/material_profiles.py`
-angelegt und seine ID in `AssetDefinition.material_profile_id` eingetragen.
+Neue Materialsemantiken werden zuerst dort ergänzt. Danach wird ein Profil mit
+genau den benötigten Rollen nach dem Muster in
+`materials/material_profiles.py` angelegt und seine ID in
+`AssetDefinition.material_profile_id` eingetragen. Bestehende Profile müssen
+keine ungenutzten neuen Rollen definieren.
 `AssetDefinition.material_roles` listet alle tatsächlich erzeugbaren Rollen.
 Materialnamen werden über die bestehende Factory stabil wiederverwendet;
 Generatoren dürfen keine `.001`-Materialduplikate erzeugen.
@@ -213,6 +221,11 @@ Die aktuelle Variante ist während `build_asset()` über
 `self._active_variant` verfügbar. Verzweigungen gehören in den konkreten
 Generator, nicht in Registry, UI, Export oder Materialkern. Jede Variante
 braucht eigene Lifecycle- und Regressionstests.
+
+Nur für bestimmte Varianten sinnvolle Parameter deklarieren
+`visible_in_variants=("variant_id",)`. Die generische UI blendet sie aus; der
+Generator stellt zusätzlich sicher, dass sie andere Varianten nicht
+beeinflussen.
 
 ### 6. Asset-Definition erstellen
 
@@ -309,7 +322,7 @@ Collisionobjekte erhalten automatisch:
 - dieselbe Asset- und Instanz-ID wie die Quelle;
 - keine Materialien.
 
-Collision bleibt in 0.11 an `merge_components=True` gebunden. Alternative
+Collision bleibt in 0.12 an `merge_components=True` gebunden. Alternative
 Strategien sind im Modell vorgesehen, aber noch nicht implementiert.
 
 ### 10. Merge und Export bestimmen
@@ -329,7 +342,7 @@ Modifier auf Quellen anwenden.
 Das exportierte Hauptmesh liegt im Root-lokalen Raum, wird unten auf `Z = 0`
 normalisiert und besitzt Location/Rotation `0` sowie Scale `1`. Diese Regeln
 dürfen asset-spezifisch nur über einen dokumentierten späteren Export-Hook
-verändert werden; 0.11 implementiert keinen solchen Sonderfall.
+verändert werden; 0.12 implementiert keinen solchen Sonderfall.
 
 ### 11. Manifest ergänzen
 
@@ -341,6 +354,8 @@ Writer ergänzt automatisch:
 - Capabilities und Generatorversion;
 - Abmessungen, Komponenten- und Materialrollen;
 - Merge, Collision, Style und FBX-Einstellungen.
+- validierte Parameter, Materialslots, Collision-Komponenten, exportierte
+  Objekte und Pivotinformationen.
 
 Keine Blender-Datablocks, Callables oder nicht endlichen Zahlen in
 `manifest_metadata` ablegen.
@@ -389,7 +404,7 @@ dauerhaften Roots und Komponenten direkt in `BlenderTool_Generated`. Die
 Collection trägt `blender_tool_storage_layout = "FLAT_COMPATIBLE_0_11"`.
 Instanzen werden logisch über Metadaten gruppiert. Die Helfer
 `asset_collection_name()` und `instance_collection_name()` reservieren bereits
-konforme Namen, werden aber in 0.11 nicht zur Umstrukturierung alter Szenen
+konforme Namen, werden aber auch in 0.12 nicht zur Umstrukturierung alter Szenen
 verwendet.
 
 Exportkopien und UCX-Objekte liegen nur in einer temporären Exportcollection
@@ -469,16 +484,39 @@ Ownership-, Material- und Cleanup-Vertrag erfüllen.
 
 ### Mehrere Materialrollen
 
-Das Template listet `METAL_PRIMARY` und beispielhaft `WOOD_PRIMARY`. Vor einer
-produktiven Verwendung von `WOOD_PRIMARY` muss diese Rolle in
-`materials/material_roles.py` und im zugehörigen Profil implementiert sein.
-Eine Definition darf keine nicht implementierte Rolle aktiv registrieren.
+Das Template listet exemplarische Rollen. Eine produktive Definition darf nur
+Rollen registrieren, die in `materials/material_roles.py` und in ihrem lokalen
+Profil implementiert sind. `park_bench` zeigt die Kombination `WOOD`,
+`PAINTED_METAL` und `FASTENER`, ohne die Lampenprofile um ungenutzte Einträge zu
+erweitern.
 
 ### Asset-spezifische Parameter
 
 Der Template-Parameter `width` enthält Typ, Default, Bereich, Schrittweite,
 Einheit, Gruppe und Regenerate-Relevanz. Die reale Blender-Property muss
 dieselben Werte besitzen; der Validator erzeugt den unveränderlichen Snapshot.
+
+### Reales Referenzbeispiel: Park Bench
+
+Die vollständige 0.12-Referenz ist auf vier lokale Bausteine verteilt:
+
+- `assets/park_bench.py` definiert ID, Kategorie, zwei Varianten, Parameter,
+  UI, Materialrollen, Collision, Merge, Export, Manifest und Capabilities;
+- `properties/park_bench_properties.py` enthält zentrale Defaultmaße,
+  statische Properties und Querprüfungen;
+- `generators/park_bench_generator.py` erzeugt `slatted_back` und `backless`,
+  löst Style-Entscheidungen ausschließlich aus numerischen Werten auf und
+  registriert die lokale rollenbasierte UCX-Strategie;
+- `tests/park_bench_test.py` prüft beide Varianten und alle Styles, identische
+  Geometrie bei identischen Werten trotz anderer Preset-Namen, Lifecycle,
+  Materialien, Collision, Komponenten-/Merge-FBX und Manifest.
+
+Die Komponentenrollen `SEAT_SLATS`, `BACK_SLATS`, `LEFT_SUPPORT`,
+`RIGHT_SUPPORT`, `CENTER_SUPPORT` und `FASTENERS` werden explizit gesetzt. Bei
+Slatted Back bilden Bein, Armlehne und rückwärtige Rückenstütze innerhalb der
+beiden Support-Rollen jeweils einen integrierten Seitenrahmen. Collision
+gruppiert diese Rollen und verwendet keine Namenssuche. Maße, Budgets und
+bekannte Grenzen stehen in `docs/PARK_BENCH_TECHNICAL.md`.
 
 ## Prüfcheckliste
 
@@ -530,6 +568,10 @@ Aus dem Repository-Root mit Blender 4.5.1 LTS:
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
+  --python tests/park_bench_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
   --python tests/blender_smoke_test.py
 ```
 
@@ -543,6 +585,6 @@ isoliert installieren:
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.11.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.12.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```

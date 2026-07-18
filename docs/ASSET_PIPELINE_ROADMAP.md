@@ -1,6 +1,6 @@
 # Asset-Pipeline-Roadmap
 
-Stand: BlenderTool 0.11.0, Blender 4.5.1 LTS.
+Stand: BlenderTool 0.12.0, Blender 4.5.1 LTS.
 
 Der bereits erfolgreich durchgeführte manuelle Unreal-Importtest der drei
 Straßenlaternen bleibt abgeschlossen und ist keine offene Roadmap-Aufgabe.
@@ -49,7 +49,7 @@ Risiken und Ergebnis
 Status
 : Abgeschlossen mit 0.11.0.
 
-## 2. Parkbank als erster strukturell anderer Referenzgenerator
+## 2. Parkbank als erster strukturell anderer Referenzgenerator — abgeschlossen
 
 Ziel
 : Das Framework mit einem Asset prüfen, dessen Komponentenstruktur,
@@ -78,13 +78,30 @@ Konkrete Abschlusskriterien
 - Defaultmaß-, Slot-, Pivot-, Transform-, Export- und Roundtrip-Regressionen;
 - Aufnahme in Entwicklerdokumentation und Releasepipeline.
 
-Mögliche Risiken
+Risiken und Ergebnis
 
 - Holz benötigt eine neue semantische Materialrolle und ein Profil, darf aber
   das aktuelle Materialsystem nicht umgehen.
 - Sitzfläche und Beine erzeugen andere Collision-Gruppen als Lampen; der lokale
   Strategiehook muss dies ohne Namenssuche ausdrücken.
 - Referenzdetails können das Polygonbudget unnötig erhöhen.
+
+Ergebnis
+
+- `park_bench` ist als lokale Definition mit `slatted_back` und `backless`
+  registriert; gemeinsame Module enthalten keinen Asset-ID-Fallblock.
+- Style-Entscheidungen werden ausschließlich aus `StyleConfig`-Werten
+  aufgelöst; der Namensunabhängigkeitstest ist grün.
+- `WOOD`, `PAINTED_METAL` und `FASTENER` sind profilisoliert implementiert;
+  Lampenprofile und Lampengeometrie blieben unverändert.
+- rollenbasierte UCX-Boxen, Komponenten-/Merge-FBX, Manifest und
+  Vier-Asset-Roundtrip sind abgedeckt.
+- evaluierte Slatted-Back-Budgets liegen nach der integrierten
+  Seitenrahmen-Überarbeitung je nach Style bei 1.528 bis 5.088 Vertices und
+  damit unter den gesetzten Zielen.
+
+Status
+: Abgeschlossen mit 0.12.0.
 
 ## 3. Optional: Mülltonne als weiterer Architekturtest
 

@@ -45,6 +45,7 @@ class ParameterDefinition:
     unit: str = "NONE"
     ui_group: str = "dimensions"
     regenerate_relevant: bool = True
+    visible_in_variants: tuple = ()
 
     def __post_init__(self):
         if not _ASSET_ID_PATTERN.fullmatch(self.name):
@@ -71,6 +72,25 @@ class ParameterDefinition:
             raise AssetDefinitionError(
                 f"Parameter '{self.name}' needs a positive step value."
             )
+        normalized_variants = tuple(str(value) for value in self.visible_in_variants)
+        if len(normalized_variants) != len(set(normalized_variants)):
+            raise AssetDefinitionError(
+                f"Parameter '{self.name}' has duplicate variant visibility entries."
+            )
+        for identifier in normalized_variants:
+            if not _ASSET_ID_PATTERN.fullmatch(identifier):
+                raise AssetDefinitionError(
+                    f"Parameter '{self.name}' references invalid variant "
+                    f"identifier {identifier!r}."
+                )
+        object.__setattr__(self, "visible_in_variants", normalized_variants)
+
+    def is_visible_for_variant(self, variant_identifier):
+        """Return whether the generic UI should show this parameter."""
+        return (
+            not self.visible_in_variants
+            or str(variant_identifier) in self.visible_in_variants
+        )
 
 
 @dataclass(frozen=True)
@@ -222,6 +242,19 @@ class AssetDefinition:
             raise AssetDefinitionError(
                 f"Asset '{self.asset_id}' references unknown UI groups: "
                 f"{invalid_groups}."
+            )
+        known_variants = set(variant_ids)
+        invalid_parameter_variants = {
+            parameter.name: sorted(
+                set(parameter.visible_in_variants) - known_variants
+            )
+            for parameter in self.parameters
+            if set(parameter.visible_in_variants) - known_variants
+        }
+        if invalid_parameter_variants:
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' has parameter visibility for unknown "
+                f"variants: {invalid_parameter_variants}."
             )
         if len(self.material_roles) != len(set(self.material_roles)):
             raise AssetDefinitionError(

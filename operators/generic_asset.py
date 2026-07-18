@@ -3,6 +3,9 @@
 import bpy
 from bpy.props import StringProperty
 
+from ..assets.registry import get_asset_registry
+from ..properties.tool_properties import get_selected_asset_variant
+
 from .asset_lifecycle import (
     delete_registered_asset,
     generate_registered_asset,
@@ -20,7 +23,12 @@ class BLENDERTOOL_OT_generate_registered_asset(bpy.types.Operator):
 
     def execute(self, context):
         try:
-            root = generate_registered_asset(context, self.asset_id)
+            variant = get_selected_asset_variant(context, self.asset_id)
+            root = generate_registered_asset(
+                context,
+                self.asset_id,
+                variant=variant,
+            )
         except Exception as exc:
             self.report({"ERROR"}, f"Asset konnte nicht erzeugt werden: {exc}")
             return {"CANCELLED"}
@@ -51,15 +59,23 @@ class BLENDERTOOL_OT_regenerate_registered_asset(bpy.types.Operator):
 
 class BLENDERTOOL_OT_delete_registered_asset(bpy.types.Operator):
     bl_idname = "blendertool.delete_registered_asset"
-    bl_label = "Delete Asset Type"
-    bl_description = "Löscht alle Instanzen des registrierten Asset-Typs"
+    bl_label = "Delete Asset"
+    bl_description = "Löscht die ausgewählte oder einzige Asset-Instanz"
     bl_options = {"REGISTER", "UNDO"}
 
     asset_id: StringProperty(options={"HIDDEN"})
 
     def execute(self, context):
         try:
-            removed = delete_registered_asset(context, self.asset_id)
+            from .asset_lifecycle import _selected_instance_id
+
+            definition = get_asset_registry().get(self.asset_id)
+            instance_id = _selected_instance_id(context, definition)
+            removed = delete_registered_asset(
+                context,
+                self.asset_id,
+                instance_id=instance_id,
+            )
         except Exception as exc:
             self.report({"ERROR"}, f"Asset konnte nicht gelöscht werden: {exc}")
             return {"CANCELLED"}

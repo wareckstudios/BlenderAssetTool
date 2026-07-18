@@ -97,10 +97,10 @@ class BLENDERTOOL_PT_style_settings(bpy.types.Panel):
 
 
 class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
-    """Display the selected lamp generator and its dimensions."""
+    """Display the selected registered asset and its parameters."""
 
     bl_idname = "BLENDERTOOL_PT_lamp_generator"
-    bl_label = "Lamp Generator"
+    bl_label = "Asset Generator"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "BlenderTool"
@@ -130,11 +130,20 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
             layout.label(text=str(exc))
             return
 
+        if len(definition.variants) > 1:
+            layout.prop(settings, "asset_variant", text="Variante")
+        try:
+            active_variant = str(settings.asset_variant)
+            definition.variant(active_variant)
+        except (AttributeError, ValueError):
+            active_variant = definition.default_variant
+
         for group in definition.ui.parameter_groups:
             group_parameters = tuple(
                 parameter
                 for parameter in definition.parameters
                 if parameter.ui_group == group.identifier
+                and parameter.is_visible_for_variant(active_variant)
             )
             if not group_parameters:
                 continue
@@ -152,6 +161,11 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
             definition.ui.regenerate_operator,
             icon="FILE_REFRESH",
         )
+        delete = actions.operator(
+            "blendertool.delete_registered_asset",
+            icon="TRASH",
+        )
+        delete.asset_id = definition.asset_id
         if definition.ui.generate_operator == "blendertool.generate_registered_asset":
             generate.asset_id = definition.asset_id
         if definition.ui.regenerate_operator == "blendertool.regenerate_registered_asset":
@@ -182,6 +196,9 @@ class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
                 settings.lamp_asset_type
             )
             profile = get_material_profile(profile_identifier)
+            definition = get_asset_registry().get_by_selection_identifier(
+                settings.lamp_asset_type
+            )
             tuning = get_material_tuning_property_group(
                 context,
                 profile_identifier,
@@ -193,21 +210,37 @@ class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
         layout.use_property_split = True
         layout.use_property_decorate = False
         layout.label(text=profile.label, icon="MATERIAL")
+        material_roles = set(definition.material_roles)
 
-        metal_box = layout.box()
-        metal_box.label(text="Metall")
-        metal_box.prop(tuning, "metal_hue_shift")
-        metal_box.prop(tuning, "metal_brightness")
-        metal_box.prop(tuning, "roughness_offset")
-        metal_box.prop(tuning, "metallic_offset")
-        metal_box.prop(tuning, "surface_structure_strength")
+        if material_roles.intersection(
+            {"METAL_PRIMARY", "METAL_DECORATIVE", "PAINTED_METAL", "FASTENER"}
+        ):
+            metal_box = layout.box()
+            metal_box.label(text="Metall")
+            metal_box.prop(tuning, "metal_hue_shift")
+            metal_box.prop(tuning, "metal_brightness")
+            metal_box.prop(tuning, "roughness_offset")
+            metal_box.prop(tuning, "metallic_offset")
+            metal_box.prop(tuning, "surface_structure_strength")
 
-        glass_box = layout.box()
-        glass_box.label(text="Glas und Licht")
-        glass_box.prop(tuning, "glass_roughness_offset")
-        glass_box.prop(tuning, "glass_transmission_offset")
-        glass_box.prop(tuning, "light_color")
-        glass_box.prop(tuning, "emission_strength_scale")
+        if "WOOD" in material_roles:
+            wood_box = layout.box()
+            wood_box.label(text="Holz")
+            wood_box.prop(tuning, "wood_brightness")
+            wood_box.prop(tuning, "wood_saturation")
+            wood_box.prop(tuning, "wood_roughness_offset")
+            wood_box.prop(tuning, "wood_grain_strength")
+            wood_box.prop(tuning, "wood_grain_scale")
+            wood_box.prop(tuning, "wood_bump_strength")
+            wood_box.prop(tuning, "wood_aging")
+
+        if material_roles.intersection({"GLASS", "LIGHT_SOURCE"}):
+            glass_box = layout.box()
+            glass_box.label(text="Glas und Licht")
+            glass_box.prop(tuning, "glass_roughness_offset")
+            glass_box.prop(tuning, "glass_transmission_offset")
+            glass_box.prop(tuning, "light_color")
+            glass_box.prop(tuning, "emission_strength_scale")
 
         actions = layout.column(align=True)
         actions.operator(

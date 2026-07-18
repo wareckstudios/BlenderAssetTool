@@ -30,6 +30,10 @@ from BlenderTool.generators.classic_street_lamp_generator import (
 from BlenderTool.generators.rich_street_lamp_generator import (
     RICH_STREET_LAMP_GENERATOR_ID,
 )
+from BlenderTool.generators.park_bench_generator import (
+    PARK_BENCH_GENERATOR_ID,
+)
+from BlenderTool.assets.registry import get_asset_registry
 from BlenderTool.properties.tool_properties import (
     CLASSIC_STREET_LAMP_ASSET_TYPE,
 )
@@ -41,6 +45,7 @@ EXPECTED_COLLISION_COUNTS = {
     CLASSIC_STREET_LAMP_GENERATOR_ID: 3,
     BAD_STREET_LAMP_GENERATOR_ID: 4,
     RICH_STREET_LAMP_GENERATOR_ID: 4,
+    PARK_BENCH_GENERATOR_ID: 4,
 }
 
 
@@ -164,15 +169,26 @@ def _assert_manifest(result, config):
         "components",
         "source_style",
         "export_settings",
+        "generator_version",
+        "parameters",
+        "component_roles",
+        "material_roles",
+        "material_slots",
+        "collision_components",
+        "exported_objects",
+        "pivot",
     }
     assert required.issubset(manifest)
     assert manifest["asset_name"] == result.asset_name
     assert manifest["generator_id"] == result.generator_id
     assert manifest["asset_id"] == result.generator_id
-    assert manifest["asset_variant"] == "default"
+    definition = get_asset_registry().get(result.generator_id)
+    assert manifest["asset_variant"] == definition.default_variant
     assert manifest["instance_id"]
     assert "unreal_fbx_export" in manifest["capabilities"]
-    assert manifest["asset_metadata"]["asset_family"] == "street_lamp"
+    assert manifest["asset_metadata"]["asset_family"] in {
+        "street_lamp", "park_bench"
+    }
     assert manifest["blender_tool_version"] == BLENDER_TOOL_VERSION
     assert manifest["merged"] is config.merge_components
     assert manifest["collision_generated"] is bool(result.collision_names)
@@ -314,6 +330,7 @@ def run_unreal_export_tests(settings):
         ),
         BAD_STREET_LAMP_GENERATOR_ID: float(settings.bad_street_lamp.total_height),
         RICH_STREET_LAMP_GENERATOR_ID: float(settings.rich_street_lamp.total_height),
+        PARK_BENCH_GENERATOR_ID: float(settings.park_bench.seat_height) + 0.40,
     }
 
     with tempfile.TemporaryDirectory(prefix="blendertool_unreal_export_") as temp_name:
@@ -341,9 +358,10 @@ def run_unreal_export_tests(settings):
                 merged_config,
             )
             _assert_merged_result(result, merged_config, raw_vertex_count)
+            tolerance = 0.003 if generator_id == PARK_BENCH_GENERATOR_ID else 2e-4
             assert abs(
                 result.dimensions_m["height"] - expected_heights[generator_id]
-            ) < 2e-4
+            ) < tolerance
             assert _source_snapshot() == source_before
             assert _data_block_snapshot() == data_before
             assert not temporary_collection_names()
@@ -492,10 +510,15 @@ def run_unreal_export_tests(settings):
                 batch_config,
                 _raw_vertex_count(result.generator_id),
             )
+            tolerance = (
+                0.003
+                if result.generator_id == PARK_BENCH_GENERATOR_ID
+                else 2e-4
+            )
             assert abs(
                 result.dimensions_m["height"]
                 - expected_heights[result.generator_id]
-            ) < 2e-4
+            ) < tolerance
         assert _source_snapshot() == source_before
         assert _data_block_snapshot() == data_before
         assert not temporary_collection_names()

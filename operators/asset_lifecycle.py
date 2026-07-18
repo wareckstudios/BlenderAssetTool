@@ -21,11 +21,11 @@ def can_generate_asset(context, asset_id):
     return getattr(tool_properties, definition.ui.property_group_name, None) is not None
 
 
-def generate_registered_asset(context, asset_id):
+def generate_registered_asset(context, asset_id, *, variant=None):
     """Instantiate and run the generator factory registered for an asset."""
     definition = get_asset_registry().get(asset_id)
-    generator = definition.create_generator()
-    return generator.generate(context)
+    generator = definition.create_generator(variant=variant)
+    return generator.generate(context, variant=variant)
 
 
 def _selected_instance_id(context, definition):

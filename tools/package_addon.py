@@ -32,7 +32,10 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/ADDING_NEW_ASSET.md",
     "docs/ARCHITECTURE_ANALYSIS_0.11.md",
     "docs/ASSET_PIPELINE_ROADMAP.md",
+    "docs/PARK_BENCH_TECHNICAL.md",
+    "docs/TESTING.md",
     "docs/RELEASE_NOTES_0.11.0.md",
+    "docs/RELEASE_NOTES_0.12.0.md",
 )
 FIXED_ZIP_TIMESTAMP = (2020, 1, 1, 0, 0, 0)
 
@@ -213,7 +216,10 @@ def audit_archive(archive_path, source_root=SOURCE_ROOT):
 
         archived_init = archive.read(f"{PACKAGE_DIRECTORY}/__init__.py").decode("utf-8")
         archived_info = _bl_info_from_source(archived_init)
-        if archived_info.get("version") != (0, 11, 0):
+        expected_version = tuple(
+            int(part) for part in package_version(source_root).split(".")
+        )
+        if archived_info.get("version") != expected_version:
             raise PackageValidationError(
                 f"Unerwartete ZIP-Version: {archived_info.get('version')!r}"
             )
