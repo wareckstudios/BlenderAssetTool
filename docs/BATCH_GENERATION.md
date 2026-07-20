@@ -25,7 +25,8 @@ presets and parameters resolve to the registered defaults. Instance values
 override batch defaults.
 
 Real asset IDs are `classic_street_lamp`, `bad_street_lamp`,
-`rich_street_lamp`, `park_bench`, `public_trash_can`, and `road_straight`.
+`rich_street_lamp`, `park_bench`, `public_trash_can`, `road_straight`, and
+`road_curve`.
 Lamp variant is
 `default`; Park Bench variants are `slatted_back` and `backless`; Public Trash
 Can uses `flared_open_top`; Straight Road uses `default`. Presets are
@@ -158,6 +159,17 @@ coincide. A separate bare-road group starts at `X=20`; its different profile ID
 is intentionally not connected to the full-profile group. The first module
 also exercises native LOD1–LOD3. Names, transforms, positive unit scales,
 profiles, Collision, and output paths are deterministic.
+
+Phase 8.2 adds `examples/batches/road_curve_phase2.json`. It contains two
+spatially separated three-module groups: a full-profile straight at
+`(0,-12,0)`, the curve at `(0,0,0)`, and the outgoing straight at `(16,16,0)`
+rotated `-90` degrees about `+Z`; the bare-road group repeats the sequence at
+`X=40` without sidewalks, curbs, or markings. The curve's canonical end
+connector `(16,16,0)` and `+X` tangent determine these transforms exactly.
+The internal marking phase is cumulative centerline distance modulo 6 m: the
+full group uses phases `4.5`, `4.5`, and `5.632741228718345` m, so no connector
+reset or short remainder dash is introduced. This phase remains deterministic
+and batch-validatable but hidden from the interactive parameter panel.
 
 ## Error example
 

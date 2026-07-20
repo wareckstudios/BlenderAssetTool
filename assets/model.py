@@ -47,6 +47,7 @@ class ParameterDefinition:
     unit: str = "NONE"
     ui_group: str = "dimensions"
     regenerate_relevant: bool = True
+    ui_visible: bool = True
     visible_in_variants: tuple = ()
     enum_items: tuple = ()
 
@@ -74,6 +75,10 @@ class ParameterDefinition:
         if self.step is not None and self.step <= 0:
             raise AssetDefinitionError(
                 f"Parameter '{self.name}' needs a positive step value."
+            )
+        if not isinstance(self.ui_visible, bool):
+            raise AssetDefinitionError(
+                f"Parameter '{self.name}' ui_visible flag must be boolean."
             )
         normalized_variants = tuple(str(value) for value in self.visible_in_variants)
         if len(normalized_variants) != len(set(normalized_variants)):

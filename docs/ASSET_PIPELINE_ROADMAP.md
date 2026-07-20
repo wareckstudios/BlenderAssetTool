@@ -511,10 +511,9 @@ Mögliche Risiken
   Collision-Objekte zurücklassen.
 
 Status
-: Offen. Dies ist der unmittelbar nächste Umsetzungsschritt nach BlenderTool
-  0.15.0.
+: Abgeschlossen auf der unveränderten öffentlichen Entwicklungsversion 0.15.0.
 
-## 8.2 Straßenkurve
+## 8.2 Straßenkurve — abgeschlossen
 
 Ziel
 : `road_curve` auf Basis des in Phase 8.1 stabilisierten Straßenvertrags
@@ -567,7 +566,12 @@ Mögliche Risiken
   beschädigen.
 
 Status
-: Offen. Beginnt erst nach stabiler Abnahme von Phase 8.1.
+: Abgeschlossen auf der unveränderten öffentlichen Entwicklungsversion 0.15.0.
+  Implementiert sind die kanonische analytische 90-Grad-Rechtskurve mit 16 m
+  Mittellinienradius, drei unveränderten V1-Profil-IDs, distanzphasengleichen
+  Bogenmarkierungen, 32/20/12/6 Segmenten für LOD0–LOD3, maximal 18 konvexen
+  UCX-Körpern sowie Gerade-Kurve-Gerade-Batch, FBX-Roundtrip und isolierter
+  Lifecycle. Kreuzung und Brücke bleiben ausdrücklich offen.
 
 ## 8.3 Vier-Wege-Kreuzung
 
@@ -750,7 +754,7 @@ Status
 ### Gesamtstatus des modularen Straßensystems
 
 Status
-: Offen. Nächster konkreter Schritt ist Phase 8.1 „Straßenvertrag und gerades
-  Referenzmodul“. Das vollständige Straßensystem und BlenderTool `0.16.0`
+: Offen. Nächster konkreter Schritt ist Phase 8.3 „Vier-Wege-Kreuzung“.
+  Das vollständige Straßensystem und BlenderTool `0.16.0`
   gelten erst nach Abschluss aller fünf Phasen und bestandenem manuellem
   Unreal-Verbundtest als abgeschlossen.

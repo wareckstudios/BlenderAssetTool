@@ -59,6 +59,7 @@ def _parameter_definitions():
             step=(ROAD_CONTRACT.module_grid_m if name == "length" else None),
             unit=spec.unit,
             ui_group=spec.ui_group,
+            ui_visible=spec.ui_visible,
         )
         for name, spec in ROAD_STRAIGHT_PARAMETER_SPECS.items()
     )

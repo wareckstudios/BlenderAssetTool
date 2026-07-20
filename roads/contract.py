@@ -40,6 +40,10 @@ class RoadContract:
     marking_dash_length_m: float = 3.0
     marking_gap_length_m: float = 3.0
     marking_end_inset_m: float = 1.5
+    curve_angle_degrees: float = 90.0
+    curve_centerline_radius_m: float = 16.0
+    curve_lod_segments: tuple = (32, 20, 12, 6)
+    curve_collision_segments: int = 6
     minimum_length_m: float = 8.0
     maximum_length_m: float = 100.0
     local_forward_axis: str = "+Y"
@@ -62,6 +66,24 @@ class RoadContract:
             raise ValueError("Lane widths must exactly fill the roadway width.")
         if self.minimum_length_m % self.module_grid_m != 0.0:
             raise ValueError("Minimum road length must lie on the module grid.")
+        if self.curve_centerline_radius_m % self.module_grid_m != 0.0:
+            raise ValueError("Curve centerline radius must lie on the module grid.")
+        if self.curve_angle_degrees != 90.0:
+            raise ValueError("The V1 road contract requires an exact 90-degree curve.")
+        if len(self.curve_lod_segments) != 4 or any(
+            not isinstance(value, int) or value < 1
+            for value in self.curve_lod_segments
+        ):
+            raise ValueError("Curve LOD0-LOD3 need four positive segment counts.")
+        if tuple(sorted(self.curve_lod_segments, reverse=True)) != self.curve_lod_segments:
+            raise ValueError("Curve segment counts must not increase at lower LODs.")
+        widest_half_width = (
+            self.roadway_width_m * 0.5
+            + self.curb_width_m
+            + self.sidewalk_width_m
+        )
+        if self.curve_centerline_radius_m <= widest_half_width:
+            raise ValueError("Curve radius must keep the widest inner profile positive.")
 
     def measurements(self):
         return {
@@ -76,7 +98,25 @@ class RoadContract:
             "marking_width_m": self.marking_width_m,
             "marking_surface_offset_m": self.marking_surface_offset_m,
             "marking_thickness_m": self.marking_thickness_m,
+            "curve_angle_degrees": self.curve_angle_degrees,
+            "curve_centerline_radius_m": self.curve_centerline_radius_m,
         }
+
+    @property
+    def marking_period_m(self):
+        return self.marking_dash_length_m + self.marking_gap_length_m
+
+    @property
+    def curve_angle_radians(self):
+        return math.radians(self.curve_angle_degrees)
+
+    @property
+    def curve_arc_length_m(self):
+        return self.curve_centerline_radius_m * self.curve_angle_radians
+
+    @property
+    def curve_center_m(self):
+        return (self.curve_centerline_radius_m, 0.0, 0.0)
 
     def tolerances(self):
         return {
@@ -175,6 +215,18 @@ class RoadComponentSpec:
 
 
 @dataclass(frozen=True)
+class RoadProfileBand:
+    """One closed lateral profile band reusable by linear and arc modules."""
+
+    role: str
+    lateral_min_m: float
+    lateral_max_m: float
+    z_min_m: float
+    z_max_m: float
+    material_role: str
+
+
+@dataclass(frozen=True)
 class RoadCollisionSpec:
     """One deliberately simple closed road collision prism."""
 
@@ -207,6 +259,28 @@ def profile_identifier(sidewalks, curbs):
     return RoadProfileOptions(bool(sidewalks), bool(curbs)).identifier
 
 
+def normalize_marking_phase(value):
+    """Return a finite cumulative-distance phase inside the dash period."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise TypeError("Road marking phase must be numeric.")
+    numeric = float(value)
+    if not math.isfinite(numeric):
+        raise ValueError("Road marking phase must be finite.")
+    period = ROAD_CONTRACT.marking_period_m
+    result = numeric % period
+    return 0.0 if abs(result - period) <= ROAD_CONTRACT.position_tolerance_m else result
+
+
+def advance_marking_phase(start_phase_m, path_length_m):
+    """Advance a network marking phase by traveled centerline distance."""
+    if isinstance(path_length_m, bool) or not isinstance(path_length_m, Real):
+        raise TypeError("Road path length must be numeric.")
+    length = float(path_length_m)
+    if not math.isfinite(length) or length < 0.0:
+        raise ValueError("Road path length must be finite and non-negative.")
+    return normalize_marking_phase(normalize_marking_phase(start_phase_m) + length)
+
+
 def connection_records(length, options):
     """Return the deterministic start/end connector pair for a straight module."""
     resolved_length = quantize_length(length)
@@ -230,119 +304,208 @@ def connection_records(length, options):
     )
 
 
-def component_specs(length, options):
-    """Resolve visible structural prisms exclusively from the central contract."""
-    resolved_length = quantize_length(length)
+def curve_connection_records(options):
+    """Return exact start/end connectors for the canonical right-hand curve."""
+    if not isinstance(options, RoadProfileOptions):
+        raise TypeError("options must be RoadProfileOptions.")
+    radius = ROAD_CONTRACT.curve_centerline_radius_m
+    return (
+        RoadConnection(
+            "START",
+            (0.0, 0.0, 0.0),
+            (0.0, -1.0, 0.0),
+            options.identifier,
+            options.connection_width_m,
+        ),
+        RoadConnection(
+            "END",
+            (radius, radius, 0.0),
+            (1.0, 0.0, 0.0),
+            options.identifier,
+            options.connection_width_m,
+        ),
+    )
+
+
+def profile_bands(options):
+    """Resolve the shared visible road cross-section as lateral bands."""
     if not isinstance(options, RoadProfileOptions):
         raise TypeError("options must be RoadProfileOptions.")
     half_road = ROAD_CONTRACT.roadway_width_m * 0.5
-    specs = [
-        RoadComponentSpec(
+    bands = [
+        RoadProfileBand(
             ROAD_SURFACE_ROLE,
-            (-half_road, 0.0, 0.0),
-            (half_road, resolved_length, ROAD_CONTRACT.roadway_height_m),
+            -half_road,
+            half_road,
+            0.0,
+            ROAD_CONTRACT.roadway_height_m,
             ASPHALT_MATERIAL_ROLE,
         )
     ]
     if not options.sidewalks:
-        return tuple(specs)
+        return tuple(bands)
 
     curb_width = ROAD_CONTRACT.curb_width_m if options.curbs else 0.0
-    sidewalk_top = options.sidewalk_top_z_m
     left_inner = -half_road - curb_width
     right_inner = half_road + curb_width
-    specs.extend(
+    bands.extend(
         (
-            RoadComponentSpec(
+            RoadProfileBand(
                 SIDEWALK_LEFT_ROLE,
-                (left_inner - ROAD_CONTRACT.sidewalk_width_m, 0.0, 0.0),
-                (left_inner, resolved_length, sidewalk_top),
+                left_inner - ROAD_CONTRACT.sidewalk_width_m,
+                left_inner,
+                0.0,
+                options.sidewalk_top_z_m,
                 CONCRETE_MATERIAL_ROLE,
             ),
-            RoadComponentSpec(
+            RoadProfileBand(
                 SIDEWALK_RIGHT_ROLE,
-                (right_inner, 0.0, 0.0),
-                (right_inner + ROAD_CONTRACT.sidewalk_width_m, resolved_length, sidewalk_top),
+                right_inner,
+                right_inner + ROAD_CONTRACT.sidewalk_width_m,
+                0.0,
+                options.sidewalk_top_z_m,
                 CONCRETE_MATERIAL_ROLE,
             ),
         )
     )
     if options.curbs:
         curb_top = ROAD_CONTRACT.roadway_height_m + ROAD_CONTRACT.curb_height_m
-        specs.extend(
+        bands.extend(
             (
-                RoadComponentSpec(
+                RoadProfileBand(
                     CURB_LEFT_ROLE,
-                    (-half_road - ROAD_CONTRACT.curb_width_m, 0.0, 0.0),
-                    (-half_road, resolved_length, curb_top),
+                    -half_road - ROAD_CONTRACT.curb_width_m,
+                    -half_road,
+                    0.0,
+                    curb_top,
                     CONCRETE_MATERIAL_ROLE,
                 ),
-                RoadComponentSpec(
+                RoadProfileBand(
                     CURB_RIGHT_ROLE,
-                    (half_road, 0.0, 0.0),
-                    (half_road + ROAD_CONTRACT.curb_width_m, resolved_length, curb_top),
+                    half_road,
+                    half_road + ROAD_CONTRACT.curb_width_m,
+                    0.0,
+                    curb_top,
                     CONCRETE_MATERIAL_ROLE,
                 ),
             )
         )
-    return tuple(specs)
+    return tuple(bands)
 
 
-def collision_specs(length, options):
-    """Return a driveable slab plus optional simple side collision prisms."""
-    resolved_length = quantize_length(length)
+def collision_profile_bands(options):
+    """Resolve the shared driveable slab and optional combined side profiles."""
+    if not isinstance(options, RoadProfileOptions):
+        raise TypeError("options must be RoadProfileOptions.")
     half_road = ROAD_CONTRACT.roadway_width_m * 0.5
-    values = [
-        RoadCollisionSpec(
+    bands = [
+        RoadProfileBand(
             ROAD_SURFACE_ROLE,
-            (-half_road, 0.0, 0.0),
-            (half_road, resolved_length, ROAD_CONTRACT.roadway_height_m),
+            -half_road,
+            half_road,
+            0.0,
+            ROAD_CONTRACT.roadway_height_m,
+            ASPHALT_MATERIAL_ROLE,
         )
     ]
     if options.sidewalks:
         curb_width = ROAD_CONTRACT.curb_width_m if options.curbs else 0.0
         outer = half_road + curb_width + ROAD_CONTRACT.sidewalk_width_m
-        side_top = options.sidewalk_top_z_m
-        values.extend(
+        bands.extend(
             (
-                RoadCollisionSpec(
+                RoadProfileBand(
                     SIDEWALK_LEFT_ROLE,
-                    (-outer, 0.0, 0.0),
-                    (-half_road, resolved_length, side_top),
+                    -outer,
+                    -half_road,
+                    0.0,
+                    options.sidewalk_top_z_m,
+                    CONCRETE_MATERIAL_ROLE,
                 ),
-                RoadCollisionSpec(
+                RoadProfileBand(
                     SIDEWALK_RIGHT_ROLE,
-                    (half_road, 0.0, 0.0),
-                    (outer, resolved_length, side_top),
+                    half_road,
+                    outer,
+                    0.0,
+                    options.sidewalk_top_z_m,
+                    CONCRETE_MATERIAL_ROLE,
                 ),
             )
         )
-    return tuple(values)
+    return tuple(bands)
 
 
-def marking_intervals(length, lod_index=0):
-    """Return deterministic dashed-center-line intervals for one visual LOD."""
+def component_specs(length, options):
+    """Resolve visible structural prisms exclusively from the central contract."""
     resolved_length = quantize_length(length)
-    period = ROAD_CONTRACT.marking_dash_length_m + ROAD_CONTRACT.marking_gap_length_m
+    if not isinstance(options, RoadProfileOptions):
+        raise TypeError("options must be RoadProfileOptions.")
+    return tuple(
+        RoadComponentSpec(
+            band.role,
+            (band.lateral_min_m, 0.0, band.z_min_m),
+            (band.lateral_max_m, resolved_length, band.z_max_m),
+            band.material_role,
+        )
+        for band in profile_bands(options)
+    )
+
+
+def collision_specs(length, options):
+    """Return a driveable slab plus optional simple side collision prisms."""
+    resolved_length = quantize_length(length)
+    return tuple(
+        RoadCollisionSpec(
+            band.role,
+            (band.lateral_min_m, 0.0, band.z_min_m),
+            (band.lateral_max_m, resolved_length, band.z_max_m),
+        )
+        for band in collision_profile_bands(options)
+    )
+
+
+def marking_intervals(path_length_m, lod_index=0, phase_m=0.0):
+    """Return full distance-based dashes for a linear or curved road path."""
+    if isinstance(path_length_m, bool) or not isinstance(path_length_m, Real):
+        raise TypeError("Road marking path length must be numeric.")
+    resolved_length = float(path_length_m)
+    if not math.isfinite(resolved_length) or resolved_length <= 0.0:
+        raise ValueError("Road marking path length must be finite and positive.")
+    phase = normalize_marking_phase(phase_m)
+    period = ROAD_CONTRACT.marking_period_m
     intervals = []
-    start = ROAD_CONTRACT.marking_end_inset_m
-    limit = resolved_length - ROAD_CONTRACT.marking_end_inset_m
-    while start < limit - ROAD_CONTRACT.position_tolerance_m:
-        end = min(start + ROAD_CONTRACT.marking_dash_length_m, limit)
-        if end - start > ROAD_CONTRACT.dimension_tolerance_m:
-            intervals.append((float(start), float(end)))
-        start += period
-    if not intervals:
-        center = resolved_length * 0.5
-        half = min(ROAD_CONTRACT.marking_dash_length_m, resolved_length - 1.0) * 0.5
-        intervals = [(center - half, center + half)]
+    first = ROAD_CONTRACT.marking_end_inset_m - phase
+    index = math.floor((-first) / period) - 1
+    while True:
+        start = first + index * period
+        end = start + ROAD_CONTRACT.marking_dash_length_m
+        if start > resolved_length + ROAD_CONTRACT.position_tolerance_m:
+            break
+        if (
+            start >= -ROAD_CONTRACT.position_tolerance_m
+            and end <= resolved_length + ROAD_CONTRACT.position_tolerance_m
+        ):
+            intervals.append(
+                (
+                    float(max(0.0, start)),
+                    float(min(resolved_length, end)),
+                )
+            )
+        index += 1
     if int(lod_index) == 2:
         intervals = intervals[::2]
     elif int(lod_index) >= 3:
-        center = resolved_length * 0.5
-        half = ROAD_CONTRACT.marking_dash_length_m * 0.5
-        intervals = [(center - half, center + half)]
+        if intervals:
+            center = resolved_length * 0.5
+            intervals = [
+                min(intervals, key=lambda value: abs((value[0] + value[1]) * 0.5 - center))
+            ]
     return tuple(intervals)
+
+
+def curve_segments(lod_index=0):
+    """Return the contract-owned full-arc segment count for one visual LOD."""
+    index = min(3, max(0, int(lod_index)))
+    return ROAD_CONTRACT.curve_lod_segments[index]
 
 
 def longitudinal_segments(length, lod_index=0):
@@ -356,17 +519,18 @@ def longitudinal_segments(length, lod_index=0):
     }.get(int(lod_index), 1)
 
 
-def _connection_bands(length, options):
+def connection_profile_bands(options):
+    """Return JSON-compatible connector bands from the shared cross-section."""
     return [
         {
-            "component_role": spec.role,
-            "x_min_m": spec.minimum[0],
-            "x_max_m": spec.maximum[0],
-            "z_min_m": spec.minimum[2],
-            "z_max_m": spec.maximum[2],
-            "material_role": spec.material_role,
+            "component_role": band.role,
+            "x_min_m": band.lateral_min_m,
+            "x_max_m": band.lateral_max_m,
+            "z_min_m": band.z_min_m,
+            "z_max_m": band.z_max_m,
+            "material_role": band.material_role,
         }
-        for spec in component_specs(length, options)
+        for band in profile_bands(options)
     ]
 
 
@@ -379,6 +543,7 @@ def road_manifest_data(parameters):
         bool(values.get("curbs", True)),
     )
     markings = bool(values.get("road_markings", True))
+    phase = normalize_marking_phase(values.get("marking_phase_m", 0.0))
     return {
         "contract_version": ROAD_CONTRACT_VERSION,
         "road_profile_family_id": ROAD_PROFILE_FAMILY_ID,
@@ -398,13 +563,17 @@ def road_manifest_data(parameters):
         "connections": [
             connection.as_dict() for connection in connection_records(length, options)
         ],
-        "connection_profile_bands": _connection_bands(length, options),
+        "connection_profile_bands": connection_profile_bands(options),
         "material_slot_order": list(ROAD_CONTRACT.material_slot_order),
         "markings": {
             "enabled": markings,
             "strategy": "dashed_center_line",
             "dash_length_m": ROAD_CONTRACT.marking_dash_length_m,
             "gap_length_m": ROAD_CONTRACT.marking_gap_length_m,
+            "period_m": ROAD_CONTRACT.marking_period_m,
+            "phase_at_start_m": phase,
+            "phase_at_end_m": advance_marking_phase(phase, length),
+            "phase_semantics": "cumulative_centerline_distance_modulo_period",
             "surface_offset_m": ROAD_CONTRACT.marking_surface_offset_m,
         },
         "supported_profile_options": [

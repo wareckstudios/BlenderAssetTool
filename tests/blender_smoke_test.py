@@ -38,6 +38,9 @@ from BlenderTool.generators.public_trash_can_generator import (  # noqa: E402
 from BlenderTool.generators.road_straight_generator import (  # noqa: E402
     ROAD_STRAIGHT_GENERATOR_ID,
 )
+from BlenderTool.generators.road_curve_generator import (  # noqa: E402
+    ROAD_CURVE_GENERATOR_ID,
+)
 from BlenderTool.materials.material_assignment import (  # noqa: E402
     MATERIAL_ASSIGNMENT_COUNT_PROPERTY,
     MATERIAL_NAME_PROPERTY,
@@ -993,6 +996,7 @@ def main():
             "PARK_BENCH",
             "PUBLIC_TRASH_CAN",
             "ROAD_STRAIGHT",
+            "ROAD_CURVE",
         ]
         assert not hasattr(settings, "street_lamp")
 
@@ -1087,6 +1091,11 @@ def main():
         settings.asset_variant = "default"
         assert bpy.ops.blendertool.generate_registered_asset(
             asset_id=ROAD_STRAIGHT_GENERATOR_ID
+        ) == {"FINISHED"}
+        settings.lamp_asset_type = "ROAD_CURVE"
+        settings.asset_variant = "default"
+        assert bpy.ops.blendertool.generate_registered_asset(
+            asset_id=ROAD_CURVE_GENERATOR_ID
         ) == {"FINISHED"}
         unreal_export_metrics = run_unreal_export_tests(settings)
 

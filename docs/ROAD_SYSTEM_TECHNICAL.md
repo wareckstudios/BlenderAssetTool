@@ -1,8 +1,9 @@
-# Modular Road System – Phase 1 Technical Contract
+# Modular Road System – Phase 1 and 2 Technical Contract
 
-Status: Phase 1 reference generator complete on the current `0.15.0`
-development line. The complete road-system roadmap item remains open until
-`road_curve`, `road_intersection`, and `road_bridge` are delivered.
+Status: Phase 1 straight and Phase 2 curve generators are complete on the
+current `0.15.0` development line. The complete road-system roadmap item
+remains open until `road_intersection`, `road_bridge`, final integration, and
+the real Unreal connected-module acceptance test are delivered.
 
 ## One shared V1 profile
 
@@ -140,10 +141,107 @@ connections and directions, connection bands, material-slot order, marking
 strategy, supported profiles, numeric tolerances, and LOD policy. Batch
 instance manifests use the same builder.
 
-## Phase boundary
+## Canonical Phase 2 curve
 
-Phase 1 intentionally contains no curve, intersection, bridge, spline network,
-traffic logic, metal bridge role, or Unreal Landscape Spline integration.
-Those modules must use this contract and may add their own geometry records,
-but must not fork connector measurements, profile IDs, ownership, export,
-collision, LOD, or manifest infrastructure.
+`road_curve` is exactly one analytic 90-degree right turn. Angle and radius are
+contract-owned and are not instance or UI parameters. The centerline radius is
+**16.00 m**, an exact multiple of the 2 m module grid. The widest supported
+profile reaches lateral offsets `-5.18 m` and `+5.18 m`, so its outer and inner
+radii are **21.18 m** and **10.82 m**; the inner radius remains safely positive
+and cannot fold through the circle center. The centerline arc length is
+`8π = 25.132741228718345 m`.
+
+The canonical local construction is:
+
+- pivot and `START` center at `(0,0,0)`;
+- circle center at `(16,0,0)`;
+- start tangent `+Y`, start outward connector direction `-Y`;
+- centerline bends clockwise/right when traveled from the start;
+- `END` center at `(16,16,0)`;
+- end tangent `+X`, end outward connector direction `+X`;
+- local up and the only rotation axis are `+Z`;
+- roots and parts retain positive unit scale and identity local transforms.
+
+For centerline distance `s`, `θ=s/16`, the centerline is
+`(16-16 cos θ, 16 sin θ)`. Positive lateral offset points to the road's right
+and therefore uses radius `16-offset`. `roads/arc_geometry.py` owns reusable
+pure helpers for frames, tangents, right normals, profile offsets, exact global
+stations, and closed extruded annular strips. This belongs in `roads/` because
+all current bands and future controlled road transitions need the same numeric
+connector and offset rules; neither road generator imports the other.
+
+Every structural component at one LOD uses the same global angle subdivision.
+Endpoints are injected analytically rather than accumulated from prior
+segments. Samples at 0°, 22.5°, 45°, 67.5°, and 90° confirm each band's exact
+lateral offsets, height, and constant cross-section. The active bounds are:
+
+| Profile | Inner/outer total radius | Local bounds without marking height |
+|---|---:|---|
+| sidewalks + curbs | 10.82 / 21.18 m | `(-5.18,0,0)` – `(16,21.18,0.35)` |
+| sidewalks, no curbs | 11.00 / 21.00 m | `(-5.00,0,0)` – `(16,21.00,0.20)` |
+| bare roadway | 12.50 / 19.50 m | `(-3.50,0,0)` – `(16,19.50,0.20)` |
+
+The active bands and profile IDs are exactly those of `road_straight`.
+`Sidewalks Off / Curbs On` canonicalizes to the bare-road profile; it does not
+create a fourth ID, residual geometry, material, or Collision band.
+
+## Shared marking phase
+
+Straight and curve call the same `marking_intervals()` helper. One pattern is a
+3 m dash plus a 3 m gap. Phase means cumulative traveled centerline distance
+modulo this 6 m period; the next module phase is
+`(start_phase + path_length) mod 6`. Only complete 3 m dashes are emitted, so a
+connector never receives an extremely short clipped remainder. Curves use arc
+length, and each dash is a closed annular strip with 0.15 m constant width,
+1 mm surface offset, and 3 mm thickness—not rotated rectangular chords.
+
+`marking_phase_m` is an internal deterministic registered parameter so batch,
+regeneration, export, and `asset_contract` can reproduce a connected sequence.
+It is deliberately hidden from interactive UI and normalized into `[0,6)`.
+The Phase 2 full-profile batch begins with phase 4.5 m. The curve ends at phase
+`5.632741228718345 m`; together with the outgoing straight's first dash this
+preserves exactly the normal 3 m gap across the connector.
+
+## Curve Collision and native LODs
+
+Collision uses six convex trapezoid prisms per active collision band. The
+default curb profile has roadway plus two combined side bands: **18 UCX
+bodies**, named `UCX_SM_RoadCurve_00` through `_17`. The bare profile creates
+only six roadway bodies. Each body has 8 vertices and 6 closed faces. The
+strategy follows the arc without copying the 32-segment visual mesh, matches
+the analytic connector cross-sections, and is regenerated from LOD0 parameters
+independently of visual LODs.
+
+| Level | Arc segments | Markings | Default phase 4.5 triangles |
+|---|---:|---|---:|
+| LOD0 | 32 | all complete phased dashes | 1,468 |
+| LOD1 | 20 | all complete phased dashes | 948 |
+| LOD2 | 12 | alternating complete dashes | 540 |
+| LOD3 | 6 | nearest complete center dash | 272 |
+
+The analytic first and last stations preserve pivot, connector positions,
+directions, profile widths, road height, material slots, and bounds at every
+level. The generic balanced six-view checks pass with maximum measured
+silhouette deviations approximately `0.000443`, `0.000706`, and `0.010634`;
+the configured bounds tolerance is not consumed because extremal connector
+cross-sections remain exact.
+
+## Curve export, batch, and phase boundary
+
+The curve is a normal `AssetDefinition` with the stable export base
+`SM_RoadCurve`. It reuses the `road_straight` material profile and therefore
+the exact three managed V1 material names. Selected instance, component/merge,
+LOD, FBX, UCX, batch, manifest, and cleanup all use the existing generic paths.
+No road asset check exists in the common exporter or manifest writer. Curve
+data is additive under the existing `asset_contract`; instance UUID, tool
+version, transform, export mode, bounds, actual components, slots, Collision,
+and LOD file records remain in their existing generic top-level sections.
+
+`examples/batches/road_curve_phase2.json` contains a full-profile and a bare
+straight–curve–straight group. The outgoing straight roots at `(R,R,0)` and is
+rotated `-90°` about `+Z`, making its local `+Y` coincide with world `+X`.
+
+Phase 2 intentionally contains no intersection, bridge, arbitrary curve
+angle/radius, S-curve, spline network, traffic logic, or Unreal Landscape
+Spline integration. Phase 8.3, Phase 8.4, final integration, and the real
+Unreal acceptance test remain open; public version `0.16.0` is not released.

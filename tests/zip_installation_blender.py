@@ -196,6 +196,20 @@ def main():
                     "scale": [1.0, 1.0, 1.0],
                 },
             },
+            {
+                "instance_id": "installed_curve",
+                "asset_id": "road_curve",
+                "parameters": {
+                    "road_markings": True,
+                    "sidewalks": True,
+                    "curbs": True,
+                },
+                "transform": {
+                    "location": [20.0, 0.0, 0.0],
+                    "rotation_degrees": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                },
+            },
         ],
     }
     batch_result = run_batch(batch_document, batch_output)
@@ -203,7 +217,10 @@ def main():
     assert (
         batch_output / "installed_zip_smoke" / "batch_manifest.json"
     ).is_file()
-    assert len(list(batch_result.final_directory.rglob("*.fbx"))) == 4
+    assert len(list(batch_result.final_directory.rglob("*.fbx"))) == 5
+    assert {
+        entry["asset_id"] for entry in batch_result.manifest["instances"]
+    }.issuperset({"road_straight", "road_curve"})
     assert not get_generated_objects()
 
     settings = bpy.context.scene.blender_tool

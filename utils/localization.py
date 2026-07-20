@@ -114,6 +114,10 @@ _TEXT = {
         "Connection Profile",
         "Anschlussprofil",
     ),
+    "asset.road_curve.group.profile": (
+        "Connection Profile",
+        "Anschlussprofil",
+    ),
     "asset.park_bench.variant.slatted_back.label": (
         "Slatted Back Bench",
         "Bank mit Lattenlehne",
@@ -562,11 +566,43 @@ _PARAMETERS = {
             "Generate the deterministic dashed center line",
             "Erzeugt die deterministische gestrichelte Mittellinie",
         ),
+        "marking_phase_m": (
+            "Marking Phase",
+            "Markierungsphase",
+            "Internal cumulative centerline-distance phase modulo the dash period",
+            "Interne kumulative Mittellinien-Distanzphase modulo der Strichperiode",
+        ),
         "sidewalks": (
             "Sidewalks",
             "Gehwege",
             "Generate both sidewalks using the shared connection profile",
             "Erzeugt beide Gehwege mit dem gemeinsamen Anschlussprofil",
+        ),
+        "curbs": (
+            "Curbs",
+            "Bordsteine",
+            "Generate raised curbs; automatically disabled without sidewalks",
+            "Erzeugt erhöhte Bordsteine; wird ohne Gehwege automatisch deaktiviert",
+        ),
+    },
+    "asset.road_curve.parameter": {
+        "road_markings": (
+            "Road Markings",
+            "Straßenmarkierungen",
+            "Generate distance-phased curved center-line dashes",
+            "Erzeugt distanzphasierte bogenförmige Mittellinienstriche",
+        ),
+        "marking_phase_m": (
+            "Marking Phase",
+            "Markierungsphase",
+            "Internal cumulative centerline-distance phase modulo the dash period",
+            "Interne kumulative Mittellinien-Distanzphase modulo der Strichperiode",
+        ),
+        "sidewalks": (
+            "Sidewalks",
+            "Gehwege",
+            "Generate inner and outer sidewalks from the shared connection profile",
+            "Erzeugt inneren und äußeren Gehweg aus dem gemeinsamen Anschlussprofil",
         ),
         "curbs": (
             "Curbs",

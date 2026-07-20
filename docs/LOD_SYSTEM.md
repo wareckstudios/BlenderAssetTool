@@ -75,6 +75,16 @@ jeden zweiten Markierungsstrich, LOD3 einen mittigen Strich. Die
 Anschlussbereiche werden nicht automatisch reduziert; Collision entsteht
 weiterhin ausschließlich aus dem zentralen LOD0-Straßenvertrag.
 
+`RoadCurveGenerator` rekonstruiert LOD1 bis LOD3 ebenfalls nativ aus demselben
+Straßenprofil. Die gemeinsame analytische Bogeninfrastruktur erzeugt für jede
+Stufe exakte Start- und Endquerschnitte; nur die inneren Winkelstationen werden
+von 32 auf 20, 12 und 6 Segmente reduziert. LOD0/LOD1 behalten alle
+vollständigen distanzphasigen Dashes, LOD2 jeden zweiten und LOD3 genau den dem
+Bogenmittelpunkt nächsten vollständigen Dash. Pivot, `(0,0,0)`- und
+`(16,16,0)`-Connector, Tangenten, Profilbreiten, Höhen, Rollen und Slots bleiben
+unverändert. Die sechs Collision-Segmente pro aktivem Kollisionsband stammen
+unabhängig von LOD immer aus dem Basisvertrag.
+
 ## Kontrollierter gemeinsamer Fallback
 
 Der Fallback wird unter Blender 4.5.1 mit einem `COLLAPSE`-Decimate-Modifier
@@ -145,6 +155,10 @@ Die Headless-Defaultmessung mit `balanced` ergibt:
 | Straight Road, nativ | LOD1 | 284 | 45,802 % | 357 | 0,000000 | 0,000000 |
 | Straight Road, nativ | LOD2 | 152 | 70,992 % | 236 | 0,000000 | 0,000000 |
 | Straight Road, nativ | LOD3 | 72 | 86,260 % | 131 | 0,000000 | 0,000000 |
+| Road Curve, nativ | LOD0 | 1.468 | – | – | – | – |
+| Road Curve, nativ | LOD1 | 948 | 35,422 % | 998 | 0,000443 | 0,000000 |
+| Road Curve, nativ | LOD2 | 540 | 63,215 % | 660 | 0,000706 | 0,000000 |
+| Road Curve, nativ | LOD3 | 272 | 81,471 % | 367 | 0,010634 | 0,000000 |
 
 Triangles sind ausgewertete Mesh-Triangles einschließlich der auf LOD0
 vorhandenen Modifier. Andere Style-/Parameterwerte erzeugen entsprechend

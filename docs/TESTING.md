@@ -36,6 +36,10 @@ CI sichtbar.
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
+  --python tests/road_curve_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
   --python tests/lod_system_test.py
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
@@ -72,6 +76,14 @@ profilabhängige UCX, native LOD1–LOD3, komponentenweisen und gemergten Export
 Manifest, echten FBX-Reimport, fünfteiligen Batch und drei ohne Lücke oder
 Höhenversatz verbundene Module.
 
+Der Kurventest prüft den zentralen 16-m-/90-Grad-Vertrag, analytische Frames,
+Radien und exakte Connectoren, alle Profilvarianten, geschlossene Meshes sowie
+Querschnittssamples bei 0, 22,5, 45, 67,5 und 90 Grad. Zusätzlich deckt er die
+gemeinsame Markierungsphase über Gerade–Kurve–Gerade, isolierten UUID-Lifecycle,
+18 beziehungsweise 6 konvexe UCX-Körper, native LOD1–LOD3, Komponenten- und
+Merge-Export, additive Manifeste, einen echten FBX-Reimport, den sechsteiligen
+Batch und Speichern/Neuladen einer `.blend`-Datei ab.
+
 Der LOD-Systemtest prüft das generische Datenmodell und seine Fehlerfälle,
 native Parkbank-LODs, den gemeinsamen Fallback am strukturell anderen Public
 Trash Can, LOD1–LOD3, Protected-Rollen, Budgets, Silhouetten, Bounds, Pivot,
@@ -89,13 +101,32 @@ temporäres Cleanup.
 ```
 
 Der Test erzeugt alle drei Lampen, die Slatted-Back-Parkbank, die
-Flared-Open-Top-Mülltonne und Straight Road, prüft die
+Flared-Open-Top-Mülltonne, Straight Road und Road Curve, prüft die
 Lampenstandardwerte und ihre etablierten Metriken, Material-Tuning, getrennten
 und gemergten Export, UCX, JSON sowie einen separaten FBX-Import in eine zweite
 Headless-Blender-Instanz. Maße, Pivot, Achsen, Objektzahl, Slots, Collision und
 unerwartete Hilfsobjekte werden dabei geprüft. Für als `open_top` deklarierte
 Assets weist der Reimport zusätzlich eine versehentliche Deckelfläche über dem
 Öffnungsmittelpunkt zurück.
+
+## Reproduzierbare Blender-Sichtprüfung der Kurve
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/road_curve_visual_test.py -- `
+  "D:/BlenderToolVisualChecks/road_curve_phase2"
+```
+
+Der Zielpfad muss außerhalb des Add-on-Pakets liegen. Das Skript erzeugt eine
+Vollprofil- und eine räumlich getrennte Bare-Road-Folge aus Gerade, Kurve und
+gedrehter Ausgangsgerade, prüft die Connectoren numerisch, erzeugt LOD1–LOD3,
+führt Komponenten- und Merge-Export aus, speichert eine `.blend`-Prüfszene und
+rendert `road_curve_phase2_visual.png`. Das Bild muss anschließend tatsächlich
+auf Lücken, Höhen- und Seitensprünge, Tangentenknicke, Radien, Profilbreite,
+Markierungsrhythmus, Restkomponenten und Z-Fighting geprüft werden. Dieser
+Blender-Test ersetzt weder eine interaktive Viewport-Abnahme noch den späteren
+verbindlichen Unreal-Verbundtest.
 
 ## Batchvalidierung, Transaktion und Headless-CLI
 

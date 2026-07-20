@@ -2,7 +2,8 @@
 
 BlenderTool is a modular Blender add-on for procedural, export-ready 3D assets.
 It currently provides three street lamps, a park-bench family, a public trash
-can, the Phase 1 `road_straight` modular-road reference, shared style and
+can, the Phase 1 `road_straight` and Phase 2 `road_curve` modular-road assets,
+shared style and
 material controls, a hybrid LOD system, simple Collision,
 non-destructive Unreal FBX export, JSON manifests, and atomic declarative batch
 generation for local CI and release-candidate builds.
@@ -121,6 +122,10 @@ contains `release_report.json` and `release_report.md`.
 - **Straight Road** — a grid-quantized two-lane modular road with structured
   connectors, optional sidewalks, curbs and dashed center markings, native
   LOD1–LOD3, and profile-driven Collision.
+- **Road Curve** — a canonical analytic 90-degree right curve with a 16 m
+  centerline radius, the same connector profiles and materials as Straight
+  Road, distance-phased curved markings, native LOD1–LOD3, and segmented UCX
+  Collision.
 
 No asset shapes, material profiles, LOD budgets, Collision geometry, Unreal
 axes, pivot conventions, export scale, or manifest formats are changed by the
@@ -145,8 +150,9 @@ geometry. `AUTO` prefers a generator-native hook and otherwise uses the shared
 controlled fallback. The park bench provides native LOD1–LOD3; the lamps and
 Public Trash Can use the fallback.
 
-`road_straight` also provides native LOD1–LOD3 that preserve its connector
-profile while reducing longitudinal support loops and marking detail. The
+`road_straight` and `road_curve` also provide native LOD1–LOD3 that preserve
+their connector profiles while reducing longitudinal or angular support loops
+and marking detail. The
 fallback operates on evaluated copies and protects small, role-sensitive,
 and multi-material components. Quality checks cover triangles, budgets, six
 silhouette views, bounds, pivot, transforms, material slots, coordinates,
@@ -195,7 +201,7 @@ Developer references:
 - [Architecture analysis](docs/ARCHITECTURE_ANALYSIS_0.11.md)
 - [Park bench technical notes](docs/PARK_BENCH_TECHNICAL.md)
 - [Public trash can technical notes](docs/PUBLIC_TRASH_CAN_TECHNICAL.md)
-- [Modular road Phase 1 technical contract](docs/ROAD_SYSTEM_TECHNICAL.md)
+- [Modular road Phase 1–2 technical contract](docs/ROAD_SYSTEM_TECHNICAL.md)
 - [Testing](docs/TESTING.md)
 
 ## Testing

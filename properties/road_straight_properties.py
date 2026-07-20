@@ -6,7 +6,12 @@ from types import MappingProxyType
 import bpy
 from bpy.props import BoolProperty, FloatProperty
 
-from ..roads.contract import ROAD_CONTRACT, RoadProfileOptions, quantize_length
+from ..roads.contract import (
+    ROAD_CONTRACT,
+    RoadProfileOptions,
+    normalize_marking_phase,
+    quantize_length,
+)
 from ..styles.style_config import SCENE_PROPERTY_NAME
 from ..utils.localization import ENGLISH, property_key, tr
 
@@ -21,6 +26,7 @@ class RoadStraightParameterSpec:
     maximum: float | None = None
     unit: str = "NONE"
     ui_group: str = "road"
+    ui_visible: bool = True
 
 
 ROAD_STRAIGHT_PARAMETER_SPECS = MappingProxyType(
@@ -40,6 +46,16 @@ ROAD_STRAIGHT_PARAMETER_SPECS = MappingProxyType(
             "BOOLEAN",
             True,
             ui_group="profile",
+        ),
+        "marking_phase_m": RoadStraightParameterSpec(
+            "Marking Phase",
+            "Internal cumulative centerline-distance phase modulo the dash period",
+            "FLOAT",
+            0.0,
+            0.0,
+            ROAD_CONTRACT.marking_period_m,
+            ui_group="profile",
+            ui_visible=False,
         ),
         "sidewalks": RoadStraightParameterSpec(
             "Sidewalks",
@@ -66,6 +82,7 @@ class RoadStraightParameters:
 
     length: float
     road_markings: bool
+    marking_phase_m: float
     sidewalks: bool
     curbs: bool
 
@@ -74,6 +91,11 @@ class RoadStraightParameters:
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"Road value '{name}' must be boolean.")
         object.__setattr__(self, "length", quantize_length(self.length))
+        object.__setattr__(
+            self,
+            "marking_phase_m",
+            normalize_marking_phase(self.marking_phase_m),
+        )
         options = RoadProfileOptions(self.sidewalks, self.curbs)
         object.__setattr__(self, "sidewalks", options.sidewalks)
         object.__setattr__(self, "curbs", options.curbs)
@@ -89,6 +111,7 @@ class RoadStraightParameters:
         return cls(
             length=float(properties.length),
             road_markings=bool(properties.road_markings),
+            marking_phase_m=float(properties.marking_phase_m),
             sidewalks=bool(properties.sidewalks),
             curbs=bool(properties.curbs),
         )
@@ -105,8 +128,29 @@ def _normalize_profile(properties, _context):
         properties.curbs = False
 
 
+def _normalize_phase(properties, _context):
+    phase = normalize_marking_phase(properties.marking_phase_m)
+    if abs(float(properties.marking_phase_m) - phase) > ROAD_CONTRACT.position_tolerance_m:
+        properties.marking_phase_m = phase
+
+
 def _float_property(name, language=ENGLISH):
     spec = ROAD_STRAIGHT_PARAMETER_SPECS[name]
+    if name == "marking_phase_m":
+        return FloatProperty(
+            name=tr(property_key("road_straight", name), language),
+            description=tr(
+                property_key("road_straight", name, "description"),
+                language,
+            ),
+            min=float(spec.minimum),
+            max=float(spec.maximum),
+            default=float(spec.default),
+            step=1,
+            precision=6,
+            options={"HIDDEN"},
+            update=_normalize_phase,
+        )
     return FloatProperty(
         name=tr(property_key("road_straight", name), language),
         description=tr(property_key("road_straight", name, "description"), language),
@@ -134,12 +178,17 @@ def _boolean_property(name, language=ENGLISH):
 class BlenderToolRoadStraightProperties(bpy.types.PropertyGroup):
     length: _float_property("length")
     road_markings: _boolean_property("road_markings")
+    marking_phase_m: _float_property("marking_phase_m")
     sidewalks: _boolean_property("sidewalks")
     curbs: _boolean_property("curbs")
 
 
 def refresh_localized_metadata(language):
     BlenderToolRoadStraightProperties.length = _float_property("length", language)
+    BlenderToolRoadStraightProperties.marking_phase_m = _float_property(
+        "marking_phase_m",
+        language,
+    )
     for name in ("road_markings", "sidewalks", "curbs"):
         setattr(
             BlenderToolRoadStraightProperties,
@@ -162,4 +211,9 @@ def get_road_straight_parameters(context):
         properties.length = parameters.length
     if bool(properties.curbs) != parameters.curbs:
         properties.curbs = parameters.curbs
+    if (
+        abs(float(properties.marking_phase_m) - parameters.marking_phase_m)
+        > ROAD_CONTRACT.position_tolerance_m
+    ):
+        properties.marking_phase_m = parameters.marking_phase_m
     return parameters

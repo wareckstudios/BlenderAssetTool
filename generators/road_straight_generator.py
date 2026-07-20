@@ -236,6 +236,7 @@ class RoadStraightGenerator(BaseGenerator):
                 for start, end in marking_intervals(
                     parameters.length,
                     self._active_lod_index,
+                    parameters.marking_phase_m,
                 ):
                     marking_builder.add_segmented_box(
                         (-half_width, start, bottom),
@@ -263,6 +264,7 @@ class RoadStraightGenerator(BaseGenerator):
                 separators=(",", ":"),
             )
             root["blender_tool_road_markings"] = parameters.road_markings
+            root["blender_tool_road_marking_phase_m"] = parameters.marking_phase_m
             root["blender_tool_road_sidewalks"] = parameters.sidewalks
             root["blender_tool_road_curbs"] = parameters.curbs
             root["blender_tool_part_count"] = len(created) - 1

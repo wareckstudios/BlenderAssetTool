@@ -199,6 +199,7 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
                 parameter
                 for parameter in definition.parameters
                 if parameter.ui_group == group.identifier
+                and parameter.ui_visible
                 and parameter.is_visible_for_variant(active_variant)
             )
             if not group_parameters:
