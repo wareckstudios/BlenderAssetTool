@@ -25,6 +25,7 @@ RUNTIME_DIRECTORIES = (
     "materials",
     "operators",
     "properties",
+    "roads",
     "styles",
     "ui",
     "utils",
@@ -36,6 +37,8 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/ASSET_PIPELINE_ROADMAP.md",
     "docs/PARK_BENCH_TECHNICAL.md",
     "docs/PUBLIC_TRASH_CAN_TECHNICAL.md",
+    "docs/ROAD_SYSTEM_PHASE1_IMPLEMENTATION_PLAN.md",
+    "docs/ROAD_SYSTEM_TECHNICAL.md",
     "docs/LOD_SYSTEM.md",
     "docs/TESTING.md",
     "docs/RELEASE_NOTES_0.11.0.md",
@@ -43,11 +46,13 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/RELEASE_NOTES_0.13.0.md",
     "docs/RELEASE_NOTES_0.14.0.md",
     "docs/RELEASE_NOTES_0.15.0.md",
+    "docs/RELEASE_NOTES_ROAD_SYSTEM_PHASE1.md",
     "docs/BATCH_GENERATION.md",
     "docs/RELEASE_PROCESS.md",
 )
 RUNTIME_EXAMPLE_FILES = (
     "examples/batches/build_week_demo.json",
+    "examples/batches/road_straight_phase1.json",
 )
 FIXED_ZIP_TIMESTAMP = (2020, 1, 1, 0, 0, 0)
 

@@ -119,6 +119,22 @@ def main():
             assert not output.exists()
             assert _data_state() == before
 
+            road = _instance("road_grid", "road_straight")
+            road["parameters"] = {
+                "length": 13.1,
+                "road_markings": True,
+                "sidewalks": False,
+                "curbs": True,
+            }
+            result = validate_batch(_document(road), output)
+            assert result.exit_code == 0, result.report
+            canonical = result.plan.instances[0].parameters
+            assert canonical["length"] == 14.0
+            assert canonical["sidewalks"] is False
+            assert canonical["curbs"] is False
+            assert not output.exists()
+            assert _data_state() == before
+
             document = deepcopy(minimal)
             document["schema_version"] = 99
             _expect(document, output, "SCHEMA_VERSION_UNSUPPORTED")

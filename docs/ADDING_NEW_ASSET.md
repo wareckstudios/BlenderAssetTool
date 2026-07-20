@@ -355,10 +355,20 @@ Writer ergänzt automatisch:
 - Abmessungen, Komponenten- und Materialrollen;
 - Merge, Collision, Style und FBX-Einstellungen.
 - validierte Parameter, Materialslots, Collision-Komponenten, exportierte
-  Objekte und Pivotinformationen.
+  Objekte, Bounds und Pivotinformationen.
 
 Keine Blender-Datablocks, Callables oder nicht endlichen Zahlen in
 `manifest_metadata` ablegen.
+
+Wenn ein Asset zusätzlich dynamische, aus seinen kanonischen Parametern
+ableitbare Vertragsdaten benötigt, kann `AssetDefinition.manifest_builder`
+eine reine Funktion aufnehmen. Sie erhält ein Parameter-Dictionary und liefert
+ein JSON-kompatibles Mapping, das Export- und Batchmanifeste additiv unter
+`asset_contract` speichern. Der Builder darf keine Blender-Datablocks lesen,
+keine Dateien schreiben und keine bestehenden Top-Level-Schlüssel ersetzen.
+`road_straight` ist das Referenzbeispiel: Profil-ID, Anschlüsse, Achsen, Raster,
+Materialreihenfolge und Toleranzen werden so aus demselben zentralen Vertrag wie
+die Geometrie erzeugt.
 
 ### 12. Tests erstellen
 
@@ -695,6 +705,10 @@ Aus dem Repository-Root mit Blender 4.5.1 LTS:
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
   --python tests/public_trash_can_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/road_straight_test.py
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `

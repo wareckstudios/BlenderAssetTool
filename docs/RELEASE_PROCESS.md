@@ -23,6 +23,8 @@ Run from the repository root:
 
 The command verifies repository metadata and version, compiles Python, runs all
 documented add-on, generator, material, LOD, localization, export and FBX tests,
+runs the dedicated modular-road contract, connected-module, road batch and
+roundtrip coverage,
 runs batch validation/workflow/headless rollback coverage, executes the
 representative batch, builds two archives in separate temporary directories,
 requires identical bytes/SHA-256, and runs the existing isolated installation

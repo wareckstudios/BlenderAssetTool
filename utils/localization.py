@@ -109,6 +109,11 @@ _TEXT = {
         "Aufgeweiteter Oberbereich",
     ),
     "asset.public_trash_can.group.liner": ("Inner Liner", "Innenbehälter"),
+    "asset.road_straight.group.road": ("Road Module", "Straßenmodul"),
+    "asset.road_straight.group.profile": (
+        "Connection Profile",
+        "Anschlussprofil",
+    ),
     "asset.park_bench.variant.slatted_back.label": (
         "Slatted Back Bench",
         "Bank mit Lattenlehne",
@@ -543,6 +548,32 @@ _PARAMETERS = {
         "backrest_angle": ("Backrest Angle (°)", "Rückenlehnenwinkel (°)", "Backward angle of the backrest in degrees", "Neigung der Rückenlehne nach hinten in Grad"),
         "armrests": ("Armrests", "Armlehnen", "Generate armrests when the resolved detail level includes them", "Generiert Armlehnen, sofern der aufgelöste Detailgrad sie vorsieht"),
         "fasteners": ("Fasteners", "Befestigungselemente", "Generate visible bolt heads that share one material", "Generiert sichtbare, gemeinsam materialisierte Schraubenköpfe"),
+    },
+    "asset.road_straight.parameter": {
+        "length": (
+            "Road Length",
+            "Straßenlänge",
+            "Length in meters, quantized to the shared two-meter module grid",
+            "Länge in Metern, quantisiert auf das gemeinsame Zwei-Meter-Modulraster",
+        ),
+        "road_markings": (
+            "Road Markings",
+            "Straßenmarkierungen",
+            "Generate the deterministic dashed center line",
+            "Erzeugt die deterministische gestrichelte Mittellinie",
+        ),
+        "sidewalks": (
+            "Sidewalks",
+            "Gehwege",
+            "Generate both sidewalks using the shared connection profile",
+            "Erzeugt beide Gehwege mit dem gemeinsamen Anschlussprofil",
+        ),
+        "curbs": (
+            "Curbs",
+            "Bordsteine",
+            "Generate raised curbs; automatically disabled without sidewalks",
+            "Erzeugt erhöhte Bordsteine; wird ohne Gehwege automatisch deaktiviert",
+        ),
     },
     "asset.public_trash_can.parameter": {
         "total_height": ("Total Height", "Gesamthöhe", "Total height of the trash can in meters", "Gesamthöhe des Abfallbehälters in Metern"),

@@ -2,7 +2,8 @@
 
 BlenderTool is a modular Blender add-on for procedural, export-ready 3D assets.
 It currently provides three street lamps, a park-bench family, a public trash
-can, shared style and material controls, a hybrid LOD system, simple Collision,
+can, the Phase 1 `road_straight` modular-road reference, shared style and
+material controls, a hybrid LOD system, simple Collision,
 non-destructive Unreal FBX export, JSON manifests, and atomic declarative batch
 generation for local CI and release-candidate builds.
 
@@ -117,6 +118,9 @@ contains `release_report.json` and `release_report.md`.
   native LOD1–LOD3 geometry.
 - **Public Trash Can** — a `flared_open_top` radial-slat design with a true open
   insertion area and inner liner.
+- **Straight Road** — a grid-quantized two-lane modular road with structured
+  connectors, optional sidewalks, curbs and dashed center markings, native
+  LOD1–LOD3, and profile-driven Collision.
 
 No asset shapes, material profiles, LOD budgets, Collision geometry, Unreal
 axes, pivot conventions, export scale, or manifest formats are changed by the
@@ -141,7 +145,9 @@ geometry. `AUTO` prefers a generator-native hook and otherwise uses the shared
 controlled fallback. The park bench provides native LOD1–LOD3; the lamps and
 Public Trash Can use the fallback.
 
-The fallback operates on evaluated copies and protects small, role-sensitive,
+`road_straight` also provides native LOD1–LOD3 that preserve its connector
+profile while reducing longitudinal support loops and marking detail. The
+fallback operates on evaluated copies and protects small, role-sensitive,
 and multi-material components. Quality checks cover triangles, budgets, six
 silhouette views, bounds, pivot, transforms, material slots, coordinates,
 normals, degenerate faces, loose geometry, and manifold state. Failed critical
@@ -189,6 +195,7 @@ Developer references:
 - [Architecture analysis](docs/ARCHITECTURE_ANALYSIS_0.11.md)
 - [Park bench technical notes](docs/PARK_BENCH_TECHNICAL.md)
 - [Public trash can technical notes](docs/PUBLIC_TRASH_CAN_TECHNICAL.md)
+- [Modular road Phase 1 technical contract](docs/ROAD_SYSTEM_TECHNICAL.md)
 - [Testing](docs/TESTING.md)
 
 ## Testing
@@ -209,7 +216,7 @@ Run the localization and live language-switch coverage:
 ```
 
 The complete documented headless suite covers metadata discovery,
-enable/disable/re-enable, registry and lifecycle behavior, all five asset
+enable/disable/re-enable, registry and lifecycle behavior, all six asset
 families, materials, native and fallback LODs, Collision separation, selected
 and all-assets export, JSON manifests, real FBX re-import, cleanup, deterministic
 packaging, isolated ZIP installation, and language persistence.
@@ -226,6 +233,6 @@ See [docs/TESTING.md](docs/TESTING.md) for every test command and its scope.
 
 ## Scope
 
-This version does not add distributed execution, cloud storage, new asset
-types, geometry, LOD levels, Nanite, Unreal HLOD, streaming, global
+This phase does not add road curves, intersections, bridges, distributed
+execution, cloud storage, Nanite, Unreal HLOD, streaming, global
 Blender-language changes, automatic Unreal import, or external publishing.

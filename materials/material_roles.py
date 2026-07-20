@@ -18,6 +18,9 @@ class MaterialRole(str, Enum):
     WOOD = "WOOD"
     PAINTED_METAL = "PAINTED_METAL"
     FASTENER = "FASTENER"
+    ASPHALT = "ASPHALT"
+    CONCRETE = "CONCRETE"
+    ROAD_MARKING = "ROAD_MARKING"
 
 
 MATERIAL_ROLES = frozenset(role.value for role in MaterialRole)

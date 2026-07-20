@@ -36,6 +36,10 @@ from BlenderTool.generators.park_bench_generator import (
 from BlenderTool.generators.public_trash_can_generator import (
     PUBLIC_TRASH_CAN_GENERATOR_ID,
 )
+from BlenderTool.generators.road_straight_generator import (
+    ROAD_STRAIGHT_GENERATOR_ID,
+)
+from BlenderTool.roads.contract import ROAD_CONTRACT
 from BlenderTool.assets.registry import get_asset_registry
 from BlenderTool.properties.tool_properties import (
     CLASSIC_STREET_LAMP_ASSET_TYPE,
@@ -50,6 +54,7 @@ EXPECTED_COLLISION_COUNTS = {
     RICH_STREET_LAMP_GENERATOR_ID: 4,
     PARK_BENCH_GENERATOR_ID: 4,
     PUBLIC_TRASH_CAN_GENERATOR_ID: 1,
+    ROAD_STRAIGHT_GENERATOR_ID: 3,
 }
 
 
@@ -191,7 +196,7 @@ def _assert_manifest(result, config):
     assert manifest["instance_id"]
     assert "unreal_fbx_export" in manifest["capabilities"]
     assert manifest["asset_metadata"]["asset_family"] in {
-        "street_lamp", "park_bench", "public_trash_can"
+        "street_lamp", "park_bench", "public_trash_can", "modular_road"
     }
     assert manifest["blender_tool_version"] == BLENDER_TOOL_VERSION
     assert manifest["merged"] is config.merge_components
@@ -239,7 +244,12 @@ def _assert_merged_result(result, config, raw_vertex_count):
     ) < 1e-6
     assert set(main.material_names) == set(result.material_names)
     assert set(main.used_material_names) == set(result.material_names)
-    assert main.vertex_count > raw_vertex_count
+    if result.generator_id == ROAD_STRAIGHT_GENERATOR_ID:
+        # Closed neighboring road prisms intentionally share boundary vertices;
+        # the merge preparation may weld them instead of increasing the count.
+        assert 0 < main.vertex_count <= raw_vertex_count
+    else:
+        assert main.vertex_count > raw_vertex_count
 
     spec = get_asset_export_spec(result.generator_id)
     assert len(collision_states) == EXPECTED_COLLISION_COUNTS[result.generator_id]
@@ -342,6 +352,9 @@ def run_unreal_export_tests(settings):
         PARK_BENCH_GENERATOR_ID: float(settings.park_bench.seat_height) + 0.40,
         PUBLIC_TRASH_CAN_GENERATOR_ID: float(
             settings.public_trash_can.total_height
+        ),
+        ROAD_STRAIGHT_GENERATOR_ID: (
+            ROAD_CONTRACT.roadway_height_m + ROAD_CONTRACT.sidewalk_height_m
         ),
     }
 

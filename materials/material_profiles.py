@@ -334,6 +334,37 @@ _PROFILE_SEQUENCE = (
             ),
         },
     ),
+    _profile(
+        "road_straight",
+        "Straight Road",
+        "RoadV1",
+        {
+            MaterialRole.ASPHALT: MaterialDefinition(
+                "Dense neutral road asphalt",
+                (0.035, 0.040, 0.043, 1.0),
+                metallic=0.0,
+                roughness=0.82,
+                roughness_variation=0.025,
+                noise_scale=52.0,
+                bump_strength=0.002,
+            ),
+            MaterialRole.CONCRETE: MaterialDefinition(
+                "Neutral precast sidewalk concrete",
+                (0.36, 0.38, 0.39, 1.0),
+                metallic=0.0,
+                roughness=0.72,
+                roughness_variation=0.018,
+                noise_scale=38.0,
+                bump_strength=0.0015,
+            ),
+            MaterialRole.ROAD_MARKING: MaterialDefinition(
+                "Matte white road marking",
+                (0.88, 0.88, 0.82, 1.0),
+                metallic=0.0,
+                roughness=0.58,
+            ),
+        },
+    ),
 )
 
 

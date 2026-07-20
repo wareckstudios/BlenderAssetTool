@@ -34,6 +34,7 @@ CLASSIC_STREET_LAMP_ASSET_TYPE = "CLASSIC_STREET_LAMP"
 BAD_STREET_LAMP_ASSET_TYPE = "BAD_STREET_LAMP"
 RICH_STREET_LAMP_ASSET_TYPE = "RICH_STREET_LAMP"
 PARK_BENCH_ASSET_TYPE = "PARK_BENCH"
+ROAD_STRAIGHT_ASSET_TYPE = "ROAD_STRAIGHT"
 _ASSET_TYPE_ITEMS_CACHE = ()
 _ASSET_VARIANT_ITEMS_CACHE = ()
 
@@ -427,6 +428,7 @@ def refresh_localized_metadata(language):
         classic_street_lamp_properties,
         park_bench_properties,
         public_trash_can_properties,
+        road_straight_properties,
         rich_street_lamp_properties,
     )
     from .export_properties import refresh_localized_metadata as refresh_export
@@ -441,6 +443,7 @@ def refresh_localized_metadata(language):
         rich_street_lamp_properties,
         park_bench_properties,
         public_trash_can_properties,
+        road_straight_properties,
     ):
         module.refresh_localized_metadata(language)
     refresh_materials(language)

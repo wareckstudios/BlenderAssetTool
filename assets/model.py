@@ -1,6 +1,8 @@
 """Pure-Python contracts for registered BlenderTool asset types."""
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, is_dataclass
+import json
 import re
 from types import MappingProxyType
 
@@ -216,6 +218,7 @@ class AssetDefinition:
     batch_parameter_validator: object | None = None
     capabilities: frozenset = field(default_factory=frozenset)
     generator_version: str = ""
+    manifest_builder: object | None = None
 
     def __post_init__(self):
         if not _ASSET_ID_PATTERN.fullmatch(self.asset_id):
@@ -285,6 +288,10 @@ class AssetDefinition:
         ):
             raise AssetDefinitionError(
                 f"Asset '{self.asset_id}' batch parameter validator must be callable."
+            )
+        if self.manifest_builder is not None and not callable(self.manifest_builder):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' manifest builder must be callable."
             )
         object.__setattr__(self, "variants", tuple(self.variants))
         object.__setattr__(
@@ -396,3 +403,21 @@ class AssetDefinition:
                 f"generator ID {getattr(generator, 'generator_id', None)!r}."
             )
         return generator
+
+    def build_manifest_data(self, parameters):
+        """Return optional additive JSON data without coupling the core schema."""
+        if self.manifest_builder is None:
+            return {}
+        value = self.manifest_builder(dict(parameters or {}))
+        if not isinstance(value, Mapping):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' manifest builder must return a mapping."
+            )
+        output = dict(value)
+        try:
+            json.dumps(output, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' manifest data is not JSON-compatible."
+            ) from exc
+        return output

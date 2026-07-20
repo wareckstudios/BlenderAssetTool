@@ -264,6 +264,7 @@ def export_lamp_type(
     config,
     *,
     use_type_subdirectory=False,
+    instance_id=None,
 ):
     """Export one generated asset and return an immutable result snapshot."""
     spec = get_asset_export_spec(generator_id)
@@ -277,7 +278,10 @@ def export_lamp_type(
     _ensure_target_directory(base_directory, fbx_path.parent)
 
     lod_indices = (
-        tuple(object_lod_index(root) for root in persistent_lod_roots(generator_id))
+        tuple(
+            object_lod_index(root)
+            for root in persistent_lod_roots(generator_id, instance_id)
+        )
         if config.export_lods
         else ()
     )
@@ -319,7 +323,12 @@ def export_lamp_type(
     lod_entries = []
 
     try:
-        with prepared_asset(context, generator_id, config) as prepared:
+        with prepared_asset(
+            context,
+            generator_id,
+            config,
+            instance_id=instance_id,
+        ) as prepared:
             manifest = build_manifest(context, prepared, config)
             dimensions_m = dict(prepared.dimensions_m)
             collision_names = tuple(obj.name for obj in prepared.collision_objects)
@@ -346,6 +355,7 @@ def export_lamp_type(
                 generator_id,
                 config,
                 lod_index=index,
+                instance_id=instance_id,
             ) as prepared:
                 with _temporary_component_names(prepared):
                     states = _capture_object_states(prepared.export_objects)

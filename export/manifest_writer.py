@@ -62,7 +62,7 @@ def build_manifest(context, prepared, config):
         float(value) for value in prepared.source_root.matrix_world.translation
     )
 
-    return {
+    manifest = {
         "asset_name": prepared.spec.asset_name,
         "generator_id": prepared.spec.generator_id,
         "asset_id": definition.asset_id,
@@ -80,6 +80,13 @@ def build_manifest(context, prepared, config):
         "parameters": parameter_values,
         "dimensions_m": {
             key: float(value) for key, value in prepared.dimensions_m.items()
+        },
+        "bounds": {
+            "min_m": [float(value) for value in prepared.bounds_min],
+            "max_m": [float(value) for value in prepared.bounds_max],
+            "dimensions_m": {
+                key: float(value) for key, value in prepared.dimensions_m.items()
+            },
         },
         "merged": bool(config.merge_components),
         "collision_generated": bool(prepared.collision_objects),
@@ -103,7 +110,10 @@ def build_manifest(context, prepared, config):
             *(obj.name for obj in prepared.collision_objects),
         ],
         "pivot": {
-            "contract": "bottom_center_ground_level",
+            "contract": definition.manifest_metadata.get(
+                "pivot_contract",
+                "bottom_center_ground_level",
+            ),
             "source_world_location_m": list(source_location),
             "export_location_m": [0.0, 0.0, 0.0],
             "ground_z_m": float(prepared.bounds_min[2]),
@@ -117,6 +127,10 @@ def build_manifest(context, prepared, config):
         },
         "export_settings": export_settings,
     }
+    asset_contract = definition.build_manifest_data(parameter_values)
+    if asset_contract:
+        manifest["asset_contract"] = asset_contract
+    return manifest
 
 
 def build_lod_manifest_entry(prepared, config, object_states, *, collision_names=()):

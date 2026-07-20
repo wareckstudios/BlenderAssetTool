@@ -25,9 +25,11 @@ presets and parameters resolve to the registered defaults. Instance values
 override batch defaults.
 
 Real asset IDs are `classic_street_lamp`, `bad_street_lamp`,
-`rich_street_lamp`, `park_bench`, and `public_trash_can`. Lamp variant is
+`rich_street_lamp`, `park_bench`, `public_trash_can`, and `road_straight`.
+Lamp variant is
 `default`; Park Bench variants are `slatted_back` and `backless`; Public Trash
-Can uses `flared_open_top`. Presets are `GROUNDED_STYLIZED`, `MORE_REALISTIC`,
+Can uses `flared_open_top`; Straight Road uses `default`. Presets are
+`GROUNDED_STYLIZED`, `MORE_REALISTIC`,
 and `MORE_SIMPLIFIED`.
 
 ## Controlled parameters
@@ -148,6 +150,14 @@ Replace `validate` with `run` for the atomic export. Exit codes are `0` success,
 `2` input/prevalidation failure, `3` generation/LOD/export/transaction failure,
 and `4` unexpected internal failure. Both modes call `batch/service.py`; there
 is no reduced CI implementation.
+
+The road-specific reproducible example is
+`examples/batches/road_straight_phase1.json`. It places three compatible
+full-profile modules at `Y=0`, `12`, and `24` so adjacent start/end connectors
+coincide. A separate bare-road group starts at `X=20`; its different profile ID
+is intentionally not connected to the full-profile group. The first module
+also exercises native LOD1–LOD3. Names, transforms, positive unit scales,
+profiles, Collision, and output paths are deterministic.
 
 ## Error example
 

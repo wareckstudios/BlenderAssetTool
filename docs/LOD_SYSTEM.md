@@ -67,6 +67,14 @@ Rückenlatten sowie die tragende Außensilhouette und reduziert gezielt:
 Materialzuweisung und vorhandene Builder werden wiederverwendet. Der Hook
 erzeugt keine Collision und mutiert LOD0 nicht.
 
+`RoadStraightGenerator` implementiert ebenfalls LOD1 bis LOD3 nativ. Er liest
+die kanonischen LOD0-Parameter und baut dasselbe Anschlussprofil mit weniger
+kollinearen Längsstützringen neu. Anschlusspositionen, Fahrbahnhöhe,
+Gesamtprofil, Pivot, Rollen und Materialslots bleiben exakt. LOD2 verwendet
+jeden zweiten Markierungsstrich, LOD3 einen mittigen Strich. Die
+Anschlussbereiche werden nicht automatisch reduziert; Collision entsteht
+weiterhin ausschließlich aus dem zentralen LOD0-Straßenvertrag.
+
 ## Kontrollierter gemeinsamer Fallback
 
 Der Fallback wird unter Blender 4.5.1 mit einem `COLLAPSE`-Decimate-Modifier
@@ -133,6 +141,10 @@ Die Headless-Defaultmessung mit `balanced` ergibt:
 | Public Trash Can, Fallback | LOD1 | 3.336 | 32,195 % | 3.345 | 0,001297 | 0,001297 |
 | Public Trash Can, Fallback | LOD2 | 2.206 | 55,163 % | 2.214 | 0,002279 | 0,001297 |
 | Public Trash Can, Fallback | LOD3 | 1.228 | 75,041 % | 1.230 | 0,006725 | 0,000897 |
+| Straight Road, nativ | LOD0 | 524 | – | – | – | – |
+| Straight Road, nativ | LOD1 | 284 | 45,802 % | 357 | 0,000000 | 0,000000 |
+| Straight Road, nativ | LOD2 | 152 | 70,992 % | 236 | 0,000000 | 0,000000 |
+| Straight Road, nativ | LOD3 | 72 | 86,260 % | 131 | 0,000000 | 0,000000 |
 
 Triangles sind ausgewertete Mesh-Triangles einschließlich der auf LOD0
 vorhandenen Modifier. Andere Style-/Parameterwerte erzeugen entsprechend

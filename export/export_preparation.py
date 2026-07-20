@@ -134,7 +134,7 @@ def cleanup_prepared_asset(prepared):
             bpy.data.collections.remove(collection)
 
 
-def _find_source_asset(generator_id, lod_index=0):
+def _find_source_asset(generator_id, lod_index=0, instance_id=None):
     managed_objects = get_generated_objects(generator_id)
     roots = [
         obj
@@ -142,6 +142,10 @@ def _find_source_asset(generator_id, lod_index=0):
         if obj.type == "EMPTY"
         and object_asset_id(obj) == generator_id
         and int(obj.get(LOD_INDEX_PROPERTY, 0)) == 0
+        and (
+            instance_id is None
+            or obj.get(INSTANCE_ID_PROPERTY) == str(instance_id)
+        )
     ]
     if not roots:
         spec = get_asset_export_spec(generator_id)
@@ -188,10 +192,10 @@ def _find_source_asset(generator_id, lod_index=0):
     return root, sorted(components, key=lambda obj: obj.name)
 
 
-def source_asset_exists(generator_id):
+def source_asset_exists(generator_id, instance_id=None):
     """Return whether exactly one exportable source asset currently exists."""
     try:
-        _find_source_asset(generator_id)
+        _find_source_asset(generator_id, instance_id=instance_id)
     except UnrealExportValidationError:
         return False
     return True
@@ -377,7 +381,7 @@ def _finalize_component_metadata(components):
         )
 
 
-def prepare_asset(context, generator_id, config, *, lod_index=0):
+def prepare_asset(context, generator_id, config, *, lod_index=0, instance_id=None):
     """Create evaluated, transformed temporary copies for one generator asset."""
     scene = getattr(context, "scene", None)
     if scene is None:
@@ -391,7 +395,11 @@ def prepare_asset(context, generator_id, config, *, lod_index=0):
             asset_name=lod_asset_name(base_spec.asset_name, lod_index),
         )
     )
-    root, source_components = _find_source_asset(generator_id, lod_index)
+    root, source_components = _find_source_asset(
+        generator_id,
+        lod_index,
+        instance_id=instance_id,
+    )
     token = uuid.uuid4().hex
     collection = bpy.data.collections.new(f"{TEMP_COLLECTION_PREFIX}{token}")
     try:
@@ -467,9 +475,15 @@ def prepare_asset(context, generator_id, config, *, lod_index=0):
 
 
 @contextmanager
-def prepared_asset(context, generator_id, config, *, lod_index=0):
+def prepared_asset(context, generator_id, config, *, lod_index=0, instance_id=None):
     """Yield one prepared asset and guarantee complete temporary cleanup."""
-    prepared = prepare_asset(context, generator_id, config, lod_index=lod_index)
+    prepared = prepare_asset(
+        context,
+        generator_id,
+        config,
+        lod_index=lod_index,
+        instance_id=instance_id,
+    )
     try:
         yield prepared
     finally:

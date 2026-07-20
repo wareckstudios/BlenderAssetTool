@@ -228,7 +228,12 @@ def _execute_instance(context, transaction, file_transaction, plan, instance):
             overwrite_existing_files=False,
             export_lods=instance.lod.enabled,
         )
-        result = export_lamp_type(context, instance.asset_id, export_config)
+        result = export_lamp_type(
+            context,
+            instance.asset_id,
+            export_config,
+            instance_id=internal_id,
+        )
         if plan.export.include_collision and not result.collision_names:
             raise BatchExecutionError(
                 "COLLISION_MISSING",
@@ -241,6 +246,7 @@ def _execute_instance(context, transaction, file_transaction, plan, instance):
             output_file_record(path, file_transaction.stage_directory)
             for path in exported_files
         ]
+        asset_contract = definition.build_manifest_data(instance.parameters)
         instance_manifest = {
             "instance_manifest_schema_version": 1,
             "instance_id": instance.instance_id,
@@ -273,12 +279,14 @@ def _execute_instance(context, transaction, file_transaction, plan, instance):
             ],
             "output_files": file_records,
         }
+        if asset_contract:
+            instance_manifest["asset_contract"] = asset_contract
         instance_manifest_path = asset_directory / f"{instance.instance_id}.json"
         write_json(instance_manifest_path, instance_manifest)
         file_records.append(
             output_file_record(instance_manifest_path, file_transaction.stage_directory)
         )
-        return {
+        record = {
             "instance_id": instance.instance_id,
             "asset_id": instance.asset_id,
             "variant": instance.variant,
@@ -298,6 +306,9 @@ def _execute_instance(context, transaction, file_transaction, plan, instance):
                 "materials": list(result.material_names),
             },
         }
+        if asset_contract:
+            record["asset_contract"] = asset_contract
+        return record
     except BatchExecutionError:
         raise
     except Exception as exc:

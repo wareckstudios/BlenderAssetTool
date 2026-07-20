@@ -35,6 +35,9 @@ from BlenderTool.generators.park_bench_generator import (  # noqa: E402
 from BlenderTool.generators.public_trash_can_generator import (  # noqa: E402
     PUBLIC_TRASH_CAN_GENERATOR_ID,
 )
+from BlenderTool.generators.road_straight_generator import (  # noqa: E402
+    ROAD_STRAIGHT_GENERATOR_ID,
+)
 from BlenderTool.materials.material_assignment import (  # noqa: E402
     MATERIAL_ASSIGNMENT_COUNT_PROPERTY,
     MATERIAL_NAME_PROPERTY,
@@ -452,6 +455,7 @@ def _test_material_profiles_and_factory(settings):
         RICH_STREET_LAMP_GENERATOR_ID,
         PARK_BENCH_GENERATOR_ID,
         PUBLIC_TRASH_CAN_GENERATOR_ID,
+        ROAD_STRAIGHT_GENERATOR_ID,
     )
     classic_profile = get_material_profile(CLASSIC_STREET_LAMP_GENERATOR_ID)
     bad_profile = get_material_profile(BAD_STREET_LAMP_GENERATOR_ID)
@@ -460,6 +464,7 @@ def _test_material_profiles_and_factory(settings):
     public_trash_can_profile = get_material_profile(
         PUBLIC_TRASH_CAN_GENERATOR_ID
     )
+    road_profile = get_material_profile(ROAD_STRAIGHT_GENERATOR_ID)
     classic_primary_definition = classic_profile.definition_for("METAL_PRIMARY")
     bad_primary_definition = bad_profile.definition_for("METAL_PRIMARY")
     rich_primary_definition = rich_profile.definition_for("METAL_PRIMARY")
@@ -498,6 +503,9 @@ def _test_material_profiles_and_factory(settings):
     assert set(public_trash_can_profile.definitions) == {
         "PAINTED_METAL", "METAL_DECORATIVE", "METAL_PRIMARY"
     }
+    assert tuple(road_profile.definitions) == (
+        "ASPHALT", "CONCRETE", "ROAD_MARKING"
+    )
 
     remove_generated_objects()
     for material in list(bpy.data.materials):
@@ -984,6 +992,7 @@ def main():
             "RICH_STREET_LAMP",
             "PARK_BENCH",
             "PUBLIC_TRASH_CAN",
+            "ROAD_STRAIGHT",
         ]
         assert not hasattr(settings, "street_lamp")
 
@@ -1073,6 +1082,11 @@ def main():
         settings.asset_variant = "flared_open_top"
         assert bpy.ops.blendertool.generate_registered_asset(
             asset_id=PUBLIC_TRASH_CAN_GENERATOR_ID
+        ) == {"FINISHED"}
+        settings.lamp_asset_type = "ROAD_STRAIGHT"
+        settings.asset_variant = "default"
+        assert bpy.ops.blendertool.generate_registered_asset(
+            asset_id=ROAD_STRAIGHT_GENERATOR_ID
         ) == {"FINISHED"}
         unreal_export_metrics = run_unreal_export_tests(settings)
 

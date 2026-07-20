@@ -1,0 +1,103 @@
+{
+  "batch_id": "road_straight_phase1",
+  "defaults": {
+    "lod": {
+      "enabled": false
+    },
+    "preset": "GROUNDED_STYLIZED"
+  },
+  "export": {
+    "include_collision": true,
+    "overwrite_policy": "ERROR",
+    "representation": "MERGED"
+  },
+  "failure_policy": "atomic",
+  "instances": [
+    {
+      "asset_id": "road_straight",
+      "instance_id": "road_full_00",
+      "lod": {
+        "enabled": true,
+        "levels": [1, 2, 3],
+        "profile": "balanced"
+      },
+      "parameters": {
+        "curbs": true,
+        "length": 12.0,
+        "road_markings": true,
+        "sidewalks": true
+      },
+      "transform": {
+        "location": [0.0, 0.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "road_full_01",
+      "parameters": {
+        "curbs": true,
+        "length": 12.0,
+        "road_markings": true,
+        "sidewalks": true
+      },
+      "transform": {
+        "location": [0.0, 12.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "road_full_02",
+      "parameters": {
+        "curbs": true,
+        "length": 16.0,
+        "road_markings": true,
+        "sidewalks": true
+      },
+      "transform": {
+        "location": [0.0, 24.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "road_bare_00",
+      "parameters": {
+        "curbs": false,
+        "length": 12.0,
+        "road_markings": false,
+        "sidewalks": false
+      },
+      "transform": {
+        "location": [20.0, 0.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "road_bare_01",
+      "parameters": {
+        "curbs": false,
+        "length": 12.0,
+        "road_markings": false,
+        "sidewalks": false
+      },
+      "transform": {
+        "location": [20.0, 12.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    }
+  ],
+  "schema_version": 1
+}

@@ -294,6 +294,7 @@ def build_release_candidate(blender, output_dir):
             "asset_framework_test.py",
             "park_bench_test.py",
             "public_trash_can_test.py",
+            "road_straight_test.py",
             "lod_system_test.py",
             "localization_test.py",
             "blender_smoke_test.py",

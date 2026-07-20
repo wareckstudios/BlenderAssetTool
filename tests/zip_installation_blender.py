@@ -181,6 +181,21 @@ def main():
                 },
                 "lod": {"enabled": True, "levels": [1]},
             },
+            {
+                "instance_id": "installed_road",
+                "asset_id": "road_straight",
+                "parameters": {
+                    "length": 12.0,
+                    "road_markings": True,
+                    "sidewalks": True,
+                    "curbs": True,
+                },
+                "transform": {
+                    "location": [8.0, 0.0, 0.0],
+                    "rotation_degrees": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                },
+            },
         ],
     }
     batch_result = run_batch(batch_document, batch_output)
@@ -188,7 +203,7 @@ def main():
     assert (
         batch_output / "installed_zip_smoke" / "batch_manifest.json"
     ).is_file()
-    assert len(list(batch_result.final_directory.rglob("*.fbx"))) == 3
+    assert len(list(batch_result.final_directory.rglob("*.fbx"))) == 4
     assert not get_generated_objects()
 
     settings = bpy.context.scene.blender_tool

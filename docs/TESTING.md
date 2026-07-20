@@ -32,6 +32,10 @@ CI sichtbar.
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
+  --python tests/road_straight_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
   --python tests/lod_system_test.py
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
@@ -59,6 +63,15 @@ Manifold-Komponenten, Style-Namensunabhängigkeit, Vertexbudgets,
 Materialwiederverwendung und -Tuning, UUID-/Matrixerhalt, Lampen-/Bankkoexistenz,
 eine konvexe Zylinder-UCX, Komponenten-/Merge-FBX und Manifest.
 
+Der Straßentest prüft den zentralen V1-Vertrag, Rasterquantisierung, Pivot,
+Achsen und strukturierte Anschlüsse, alle unterstützten Sidewalk-/Curb-Profile,
+die kontrollierte ungültige Kombination, geschlossene Manifold-Meshes,
+Normalen, Degenerates, Bounds, Markierungsabstand und -verteilung,
+Materialwiederverwendung, mehrere Instanzen, Fremdasset-Isolation,
+profilabhängige UCX, native LOD1–LOD3, komponentenweisen und gemergten Export,
+Manifest, echten FBX-Reimport, fünfteiligen Batch und drei ohne Lücke oder
+Höhenversatz verbundene Module.
+
 Der LOD-Systemtest prüft das generische Datenmodell und seine Fehlerfälle,
 native Parkbank-LODs, den gemeinsamen Fallback am strukturell anderen Public
 Trash Can, LOD1–LOD3, Protected-Rollen, Budgets, Silhouetten, Bounds, Pivot,
@@ -75,8 +88,8 @@ temporäres Cleanup.
   --python tests/blender_smoke_test.py
 ```
 
-Der Test erzeugt alle drei Lampen, die Slatted-Back-Parkbank und die
-Flared-Open-Top-Mülltonne, prüft die
+Der Test erzeugt alle drei Lampen, die Slatted-Back-Parkbank, die
+Flared-Open-Top-Mülltonne und Straight Road, prüft die
 Lampenstandardwerte und ihre etablierten Metriken, Material-Tuning, getrennten
 und gemergten Export, UCX, JSON sowie einen separaten FBX-Import in eine zweite
 Headless-Blender-Instanz. Maße, Pivot, Achsen, Objektzahl, Slots, Collision und
