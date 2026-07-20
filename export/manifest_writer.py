@@ -119,6 +119,113 @@ def build_manifest(context, prepared, config):
     }
 
 
+def build_lod_manifest_entry(prepared, config, object_states, *, collision_names=()):
+    """Build one additive per-file LOD record from durable generation metadata."""
+    definition = get_asset_registry().get(prepared.spec.generator_id)
+    triangles = 0
+    for obj in prepared.visible_objects:
+        obj.data.calc_loop_triangles()
+        triangles += len(obj.data.loop_triangles)
+    if prepared.lod_index == 0:
+        metadata = {
+            "index": 0,
+            "name": "LOD0",
+            "requested_strategy": "SOURCE",
+            "used_strategy": "SOURCE",
+            "native": False,
+            "fallback": False,
+            "fallback_status": "NOT_USED",
+            "configuration": {
+                "index": 0,
+                "name": "LOD0",
+                "strategy": "SOURCE",
+                "target_ratio": 1.0,
+                "target_triangles": None,
+            },
+            "quality": {
+                "status": "PASS",
+                "source_triangles": triangles,
+                "result_triangles": triangles,
+                "reduction_ratio": 1.0,
+                "reduction_percent": 0.0,
+                "failed_checks": [],
+                "critical_failed_checks": [],
+                "warnings": [],
+            },
+            "warnings": [],
+            "error_status": False,
+        }
+    else:
+        metadata = dict(prepared.lod_metadata)
+    exported_names = [state.name for state in object_states if not state.collision]
+    return {
+        "asset_id": definition.asset_id,
+        "asset_name": prepared.spec.asset_name,
+        "lod_index": prepared.lod_index,
+        "lod_name": f"LOD{prepared.lod_index}",
+        "fbx_filename": f"{prepared.spec.asset_name}.fbx",
+        "requested_strategy": metadata["requested_strategy"],
+        "used_strategy": metadata["used_strategy"],
+        "native": bool(metadata.get("native", False)),
+        "fallback": bool(metadata.get("fallback", False)),
+        "fallback_status": metadata.get("fallback_status", "NOT_USED"),
+        "source_triangles": metadata["quality"]["source_triangles"],
+        "result_triangles": metadata["quality"]["result_triangles"],
+        "export_triangles": triangles,
+        "reduction_ratio": metadata["quality"]["reduction_ratio"],
+        "reduction_percent": metadata["quality"]["reduction_percent"],
+        "target_budget": metadata["quality"].get("target_budget"),
+        "configuration": metadata.get("configuration", {}),
+        "quality": metadata["quality"],
+        "checks": metadata["quality"].get("checks", []),
+        "passed_checks": [
+            check["name"]
+            for check in metadata["quality"].get("checks", [])
+            if check.get("passed")
+        ],
+        "failed_checks": metadata["quality"].get("failed_checks", []),
+        "material_slots": [
+            {
+                "component_role": component.component_role,
+                "slots": list(component.material_names),
+            }
+            for component in prepared.components
+        ],
+        "material_roles": sorted(
+            {
+                component.material_role
+                for component in prepared.components
+                if component.material_role
+            }
+        ),
+        "component_roles": [
+            component.component_role for component in prepared.components
+        ],
+        "pivot": {
+            "source_world_location_m": [
+                float(value) for value in prepared.source_root.matrix_world.translation
+            ],
+            "export_location_m": [0.0, 0.0, 0.0],
+        },
+        "transform": {
+            "location": [0.0, 0.0, 0.0],
+            "rotation": [0.0, 0.0, 0.0],
+            "scale": [1.0, 1.0, 1.0],
+        },
+        "bounds": {
+            "min_m": list(prepared.bounds_min),
+            "max_m": list(prepared.bounds_max),
+            "dimensions_m": dict(prepared.dimensions_m),
+        },
+        "exported_objects": exported_names,
+        "collision_assignment": list(collision_names),
+        "collision_exported_in_this_file": prepared.lod_index == 0 and bool(collision_names),
+        "warnings": list(metadata.get("warnings", [])),
+        "error_status": bool(metadata.get("error_status", False)),
+        "merged": bool(config.merge_components),
+    }
+
+
 def write_manifest(path, manifest):
     """Write deterministic UTF-8 JSON; the caller controls final atomic replace."""
     target = Path(path)

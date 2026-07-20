@@ -43,6 +43,7 @@ PARK_BENCH_CAPABILITIES = frozenset(
         "simple_collision",
         "unreal_fbx_export",
         "json_manifest",
+        "lod",
     }
 )
 
@@ -149,4 +150,3 @@ def build_park_bench_definition():
         capabilities=PARK_BENCH_CAPABILITIES,
         generator_version=ADDON_VERSION_STRING,
     )
-

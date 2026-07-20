@@ -156,7 +156,7 @@ Status
 : Abgeschlossen mit 0.13.0. Nächster Hauptschritt ist das generische hybride
   LOD-System.
 
-## 4. Generisches hybrides LOD-System
+## 4. Generisches hybrides LOD-System — abgeschlossen
 
 Ziel
 : Ein gemeinsames LOD-Modell, das generator-native vereinfachte Geometrie und
@@ -190,6 +190,39 @@ Mögliche Risiken
   beschädigen;
 - Modifier-Auswertung und Merge-Reihenfolge können nicht kommutativ sein;
 - LOD-Namensregeln müssen exakt zur Unreal-Importpipeline passen.
+
+Ergebnis
+
+- Das immutable Modell in `lod/model.py` validiert `LOD0` bis `LOD3`,
+  `AUTO`/`NATIVE`/`FALLBACK`, relative und absolute Budgets, drei
+  Qualitätsprofile, Cleanup sowie Protected-/Allowed-Rollen.
+- LOD0 bleibt der unveränderte produktive Pfad. `BaseGenerator` bietet
+  rückwärtskompatible optionale Hooks; `ParkBenchGenerator` implementiert
+  native LOD1–LOD3 über reduzierte Profil-/Kurven-/Bevelauflösung und das
+  kontrollierte Weglassen kleiner Details.
+- Generatoren ohne Hook verwenden den gemeinsamen Copy/Evaluate/Decimate-
+  Fallback. Kleine, geschützte und Multi-Material-Komponenten werden nicht
+  blind reduziert; kritische Qualitätsverletzungen verhindern die Übernahme.
+- `lod/quality.py` prüft Triangles, Budget, sechs geometrische
+  Silhouettenansichten, Bounds, Pivot, Transformationen, Materialslots,
+  Koordinaten, Normalen, Degenerates, lose und Non-Manifold-Geometrie.
+- Persistente LODs werden transaktional und idempotent ersetzt. Regenerate und
+  Delete räumen sie über dieselbe Instanz-UUID auf; Material Tuning teilt
+  Materialien ohne Geometriemutation.
+- LOD0 behält `SM_Asset.fbx`; zusätzliche Stufen werden reproduzierbar als
+  `SM_Asset_LOD1.fbx` bis `SM_Asset_LOD3.fbx` exportiert. Selected, All sowie
+  Merge an/aus verwenden dieselbe Benennung.
+- UCX wird ausschließlich aus LOD0 erzeugt und einmal in der Basisdatei
+  exportiert. Das additive Manifest dokumentiert jede Stufe und ihre
+  Collision-Zuordnung.
+- Headless-Tests decken native und Fallback-Geometrie, alle Stufen,
+  Qualitätsfehler, Cleanup/Idempotenz, alle Exportmodi sowie einen echten
+  Blender-FBX-Reimport ab. Die verbleibende Unreal-Sichtprüfung ist in
+  `docs/LOD_SYSTEM.md` beschrieben.
+
+Status
+: Abgeschlossen. Nächster Hauptschritt ist die Batch-Generierung und
+  maschinenlesbare Release-Validierung.
 
 ## 5. Batch-Generierung, Validierung und Release-Ablauf vervollständigen
 

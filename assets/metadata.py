@@ -19,6 +19,11 @@ COLLISION_ROLE_PROPERTY = "blender_tool_collision_role"
 TEMPORARY_PROPERTY = "blender_tool_temporary"
 CANONICAL_NAME_PROPERTY = "blender_tool_canonical_name"
 PARAMETER_VALUES_PROPERTY = "blender_tool_parameter_values"
+LOD_INDEX_PROPERTY = "blender_tool_lod_index"
+LOD_NAME_PROPERTY = "blender_tool_lod_name"
+LOD_STRATEGY_PROPERTY = "blender_tool_lod_strategy"
+LOD_RESULT_PROPERTY = "blender_tool_lod_result"
+LOD_CONFIGURATION_PROPERTY = "blender_tool_lod_configuration"
 
 EXPORT_ROLE_NONE = "NONE"
 EXPORT_ROLE_VISIBLE = "VISIBLE"
@@ -151,3 +156,28 @@ def object_instance_id(obj):
     if obj is None:
         return None
     return obj.get(INSTANCE_ID_PROPERTY)
+
+
+def object_lod_index(obj):
+    """Return 0 for productive geometry and the explicit index for LOD copies."""
+    if obj is None:
+        return 0
+    try:
+        return int(obj.get(LOD_INDEX_PROPERTY, 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def apply_lod_metadata(obj, index, strategy, *, temporary=False):
+    """Mark an already owned object as one visual LOD; collision is rejected."""
+    if obj is None:
+        raise ValueError("Cannot tag an empty LOD object reference.")
+    if isinstance(index, bool) or not isinstance(index, int) or not 1 <= index <= 3:
+        raise ValueError(f"Invalid persistent LOD index: {index!r}.")
+    if obj.get(COLLISION_ROLE_PROPERTY, COLLISION_ROLE_NONE) != COLLISION_ROLE_NONE:
+        raise ValueError("Collision objects cannot be tagged as visual LOD geometry.")
+    obj[LOD_INDEX_PROPERTY] = index
+    obj[LOD_NAME_PROPERTY] = f"LOD{index}"
+    obj[LOD_STRATEGY_PROPERTY] = str(strategy)
+    obj[TEMPORARY_PROPERTY] = bool(temporary)
+    return obj

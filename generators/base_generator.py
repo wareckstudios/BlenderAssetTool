@@ -6,11 +6,13 @@ from collections.abc import Mapping
 
 from ..assets.metadata import (
     ASSET_VARIANT_PROPERTY,
+    COMPONENT_ROLE_PROPERTY,
     EXPORT_ROLE_HELPER,
     EXPORT_ROLE_NONE,
     EXPORT_ROLE_VISIBLE,
     TEMPORARY_PROPERTY,
     PARAMETER_VALUES_PROPERTY,
+    LOD_INDEX_PROPERTY,
     apply_object_metadata,
     migrate_legacy_hierarchy,
     new_instance_id,
@@ -30,6 +32,7 @@ class BaseGenerator:
     """Keep ownership and lifecycle generic while subclasses build geometry."""
 
     generator_id = "base"
+    native_lod_indices = frozenset()
 
     def __init__(self, *, variant=None, instance_id=None):
         self._requested_variant = variant
@@ -37,6 +40,24 @@ class BaseGenerator:
         self._active_variant = None
         self._active_instance_id = None
         self._active_parameters = None
+
+    def supported_native_lod_indices(self):
+        """Return optional native hooks without requiring support from generators."""
+        values = frozenset(int(index) for index in self.native_lod_indices)
+        if any(index < 1 or index > 3 for index in values):
+            raise RuntimeError(
+                f"Generator '{self.generator_id}' declares invalid native LOD indices."
+            )
+        return values
+
+    def supports_native_lod(self, index):
+        return int(index) in self.supported_native_lod_indices()
+
+    def build_native_lod(self, context, index, source_root, collection):
+        """Optional generator-native hook; unsupported generators remain unchanged."""
+        raise NotImplementedError(
+            f"Generator '{self.generator_id}' has no native LOD{index} hook."
+        )
 
     def asset_definition(self):
         """Return this generator's immutable registration record."""
@@ -99,7 +120,13 @@ class BaseGenerator:
         previous_objects = list(
             get_generated_objects(self.generator_id, instance_id)
         )
-        previous_roots = [obj for obj in previous_objects if obj.type == "EMPTY"]
+        previous_roots = [
+            obj
+            for obj in previous_objects
+            if obj.type == "EMPTY"
+            and obj.get(COMPONENT_ROLE_PROPERTY) == "ROOT"
+            and int(obj.get(LOD_INDEX_PROPERTY, 0)) == 0
+        ]
         if instance_id is None and len(previous_roots) > 1:
             raise RuntimeError(
                 f"Asset '{self.generator_id}' has multiple instances; provide an "

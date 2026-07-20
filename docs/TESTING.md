@@ -29,6 +29,10 @@ CI sichtbar.
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
   --python tests/public_trash_can_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/lod_system_test.py
 ```
 
 Der Parkbanktest deckt Registrierung, Defaults, beide Varianten mit allen drei
@@ -43,6 +47,14 @@ Lamellenabstände, die freie Öffnung, Außen-/Innennormalen des Liners, geschlo
 Manifold-Komponenten, Style-Namensunabhängigkeit, Vertexbudgets,
 Materialwiederverwendung und -Tuning, UUID-/Matrixerhalt, Lampen-/Bankkoexistenz,
 eine konvexe Zylinder-UCX, Komponenten-/Merge-FBX und Manifest.
+
+Der LOD-Systemtest prüft das generische Datenmodell und seine Fehlerfälle,
+native Parkbank-LODs, den gemeinsamen Fallback am strukturell anderen Public
+Trash Can, LOD1–LOD3, Protected-Rollen, Budgets, Silhouetten, Bounds, Pivot,
+Transforms, Slots, Meshvalidität, Idempotenz, Regenerate- und Material-Tuning-
+Verhalten. Zusätzlich laufen Selected und All mit Merge an/aus, Collision nur
+in LOD0, additive Manifeste, ein realer FBX-Reimport und vollständiges
+temporäres Cleanup.
 
 ## Vollständiger Smoke- und FBX-Roundtrip
 

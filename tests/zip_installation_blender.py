@@ -24,6 +24,8 @@ REQUIRED_OPERATOR_IDS = (
     "blendertool.reset_material_defaults",
     "blendertool.export_selected_lamp_type",
     "blendertool.export_all_lamp_types",
+    "blendertool.generate_lods",
+    "blendertool.remove_lods",
     "blendertool.delete_generated_assets",
 )
 def _arguments():
@@ -108,9 +110,11 @@ def main():
     from BlenderTool.properties.export_properties import (
         BlenderToolUnrealExportProperties,
     )
+    from BlenderTool.properties.lod_properties import BlenderToolLODProperties
     from BlenderTool.properties.tool_properties import BlenderToolProperties
     from BlenderTool.ui.main_panel import (
         BLENDERTOOL_PT_main_panel,
+        BLENDERTOOL_PT_lod,
         BLENDERTOOL_PT_unreal_export,
     )
     from BlenderTool.version import ADDON_VERSION, ADDON_VERSION_STRING
@@ -118,7 +122,9 @@ def main():
     registered_classes = (
         BlenderToolProperties,
         BlenderToolUnrealExportProperties,
+        BlenderToolLODProperties,
         BLENDERTOOL_PT_main_panel,
+        BLENDERTOOL_PT_lod,
         BLENDERTOOL_PT_unreal_export,
     )
 
@@ -175,6 +181,18 @@ def main():
         for child in root.children
         if child.type == "MESH"
     } == {"PAINTED_METAL", "METAL_DECORATIVE", "METAL_PRIMARY"}
+    settings.lod.enabled = True
+    settings.lod.lod1_enabled = True
+    settings.lod.lod2_enabled = False
+    settings.lod.lod3_enabled = False
+    assert bpy.ops.blendertool.generate_lods() == {"FINISHED"}
+    from BlenderTool.lod.generation import persistent_lod_roots
+
+    assert [root["blender_tool_lod_index"] for root in persistent_lod_roots(
+        "public_trash_can"
+    )] == [1]
+    assert bpy.ops.blendertool.remove_lods() == {"FINISHED"}
+    assert not persistent_lod_roots("public_trash_can")
     remove_generated_objects()
 
     disable_result = addon_utils.disable(

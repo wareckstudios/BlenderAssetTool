@@ -1,6 +1,7 @@
 """Procedural two-variant park-bench family for BlenderTool 0.12."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import json
 import math
 
 import bmesh
@@ -13,10 +14,17 @@ from ..properties.park_bench_properties import (
     BACKLESS_VARIANT,
     BACKREST_HEIGHT,
     ParkBenchParameters,
+    PARK_BENCH_PARAMETER_NAMES,
+    PARK_BENCH_PARAMETER_SPECS,
     SLATTED_BACK_VARIANT,
     get_park_bench_parameters,
 )
 from ..utils.collection_utils import remove_objects
+from ..assets.metadata import (
+    ASSET_VARIANT_PROPERTY,
+    INSTANCE_ID_PROPERTY,
+    PARAMETER_VALUES_PROPERTY,
+)
 from .base_generator import BaseGenerator
 
 
@@ -105,7 +113,7 @@ def _slatted_frame_layout(parameters, dimensions, profile):
     )
 
 
-def resolve_park_bench_style(style, parameters):
+def resolve_park_bench_style(style, parameters, lod_index=0):
     """Resolve park-bench geometry without reading a preset identifier."""
     if not isinstance(parameters, ParkBenchParameters):
         raise TypeError("parameters must be a ParkBenchParameters snapshot.")
@@ -122,7 +130,7 @@ def resolve_park_bench_style(style, parameters):
         style.bevel_width * asset_scale * 0.12,
         min(parameters.slat_thickness, profile) * 0.22,
     )
-    return ResolvedParkBenchStyle(
+    resolved = ResolvedParkBenchStyle(
         detail_tier=detail_tier,
         support_scale=(
             0.82
@@ -179,6 +187,43 @@ def resolve_park_bench_style(style, parameters):
             ),
         ),
         bevel_profile=0.34 + (1.0 - style.edge_sharpness) * 0.30,
+    )
+    if isinstance(lod_index, bool) or not isinstance(lod_index, int):
+        raise TypeError("lod_index must be an integer.")
+    if not 0 <= lod_index <= 3:
+        raise ValueError("lod_index must be between LOD0 and LOD3.")
+    if lod_index == 0:
+        return resolved
+    # Native LODs preserve the load-bearing outline and all wood slats while
+    # reducing circular profiles, curve sampling, bevel tessellation and small
+    # silhouette-irrelevant hardware in generator space.
+    return replace(
+        resolved,
+        include_center_support=(
+            resolved.include_center_support and lod_index == 1
+        ),
+        include_side_scroll=False,
+        side_profile_segments=(
+            max(6, resolved.side_profile_segments - 2 * lod_index)
+            if lod_index < 3
+            else max(4, resolved.side_profile_segments - 4)
+        ),
+        side_curve_steps=(
+            max(3, resolved.side_curve_steps - lod_index)
+            if lod_index < 3
+            else max(2, resolved.side_curve_steps - 3)
+        ),
+        include_fasteners=resolved.include_fasteners and lod_index == 1,
+        fastener_stride=max(2, resolved.fastener_stride),
+        fastener_segments=6,
+        bevel_segments=resolved.bevel_segments if lod_index == 1 else 1,
+        bevel_width=(
+            resolved.bevel_width
+            if lod_index == 1
+            else resolved.bevel_width * 0.72
+            if lod_index == 2
+            else 0.0
+        ),
     )
 
 
@@ -317,6 +362,62 @@ class ParkBenchGenerator(BaseGenerator):
     """Build Slatted Back and Backless benches through the common lifecycle."""
 
     generator_id = PARK_BENCH_GENERATOR_ID
+    native_lod_indices = frozenset({1, 2, 3})
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._active_lod_index = 0
+        self._target_collection_override = None
+
+    def build_native_lod(self, context, index, source_root, collection):
+        """Regenerate a semantic low-detail bench from the stored LOD0 inputs."""
+        if not self.supports_native_lod(index):
+            return super().build_native_lod(
+                context,
+                index,
+                source_root,
+                collection,
+            )
+        try:
+            stored = json.loads(source_root.get(PARAMETER_VALUES_PROPERTY, "{}"))
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise RuntimeError("Park-bench LOD0 has invalid stored parameters.") from exc
+        values = {}
+        for name in PARK_BENCH_PARAMETER_NAMES:
+            value = stored.get(name)
+            if value is None:
+                value = PARK_BENCH_PARAMETER_SPECS[name].default
+            values[name] = value
+        parameters = ParkBenchParameters(**values)
+        variant = source_root.get(ASSET_VARIANT_PROPERTY, SLATTED_BACK_VARIANT)
+        parameters.validate_for_variant(variant)
+
+        previous = (
+            self._active_parameters,
+            self._active_variant,
+            self._active_instance_id,
+            self._active_lod_index,
+            self._target_collection_override,
+        )
+        self._active_parameters = parameters
+        self._active_variant = variant
+        self._active_instance_id = source_root[INSTANCE_ID_PROPERTY]
+        self._active_lod_index = int(index)
+        self._target_collection_override = collection
+        try:
+            root = self.build_asset(context)
+            root.parent = source_root
+            root.matrix_parent_inverse = Matrix.Identity(4)
+            root.matrix_basis = Matrix.Identity(4)
+            return root
+        finally:
+            (
+                self._active_parameters,
+                self._active_variant,
+                self._active_instance_id,
+                self._active_lod_index,
+                self._target_collection_override,
+            ) = previous
 
     def validate(self, context):
         parameters = super().validate(context)
@@ -593,11 +694,15 @@ class ParkBenchGenerator(BaseGenerator):
         return builder
 
     def build_asset(self, context):
-        collection = self.get_target_collection(context)
+        collection = self._target_collection_override or self.get_target_collection(context)
         style = self.get_style_settings(context)
         parameters = self._active_parameters or get_park_bench_parameters(context)
         parameters.validate_for_variant(self._active_variant)
-        resolved = resolve_park_bench_style(style, parameters)
+        resolved = resolve_park_bench_style(
+            style,
+            parameters,
+            self._active_lod_index,
+        )
         dimensions = parameters.overall_dimensions(self._active_variant)
         slatted_back = self._active_variant == SLATTED_BACK_VARIANT
         profile = parameters.support_thickness * resolved.support_scale

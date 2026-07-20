@@ -1,7 +1,7 @@
 """Non-destructive temporary preparation of generated BlenderTool assets."""
 
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 import uuid
 
@@ -16,9 +16,11 @@ from ..assets.metadata import (
     EXPORT_ROLE_PROPERTY,
     EXPORT_ROLE_VISIBLE,
     INSTANCE_ID_PROPERTY,
+    LOD_INDEX_PROPERTY,
     apply_object_metadata,
     migrate_legacy_hierarchy,
     object_asset_id,
+    object_lod_index,
 )
 from ..assets.naming import TEMP_COLLECTION_PREFIX
 from ..materials.material_roles import MATERIAL_ROLE_PROPERTY
@@ -26,6 +28,8 @@ from ..utils.collection_utils import (
     get_generated_objects,
 )
 from .export_config import UnrealExportValidationError, get_asset_export_spec
+from ..lod.model import lod_asset_name
+from ..lod.generation import read_lod_result
 
 
 EXPORT_ASSET_PROPERTY = "blender_tool_export_asset"
@@ -73,6 +77,8 @@ class PreparedAsset:
     dimensions_m: dict = field(default_factory=dict)
     bounds_min: tuple = (0.0, 0.0, 0.0)
     bounds_max: tuple = (0.0, 0.0, 0.0)
+    lod_index: int = 0
+    lod_metadata: dict = field(default_factory=dict)
 
     @property
     def export_objects(self):
@@ -128,13 +134,14 @@ def cleanup_prepared_asset(prepared):
             bpy.data.collections.remove(collection)
 
 
-def _find_source_asset(generator_id):
+def _find_source_asset(generator_id, lod_index=0):
     managed_objects = get_generated_objects(generator_id)
     roots = [
         obj
         for obj in managed_objects
         if obj.type == "EMPTY"
         and object_asset_id(obj) == generator_id
+        and int(obj.get(LOD_INDEX_PROPERTY, 0)) == 0
     ]
     if not roots:
         spec = get_asset_export_spec(generator_id)
@@ -149,11 +156,27 @@ def _find_source_asset(generator_id):
             "Regenerate muss zuerst einen eindeutigen Stand herstellen."
         )
     root = roots[0]
+    if lod_index:
+        lod_roots = [
+            obj
+            for obj in managed_objects
+            if obj.type == "EMPTY"
+            and obj.parent is root
+            and object_lod_index(obj) == lod_index
+            and obj.get(INSTANCE_ID_PROPERTY) == root.get(INSTANCE_ID_PROPERTY)
+        ]
+        if len(lod_roots) != 1:
+            raise UnrealExportValidationError(
+                f"LOD{lod_index} for '{generator_id}' is missing or ambiguous; "
+                "generate/update LODs before export."
+            )
+        root = lod_roots[0]
     components = [
         obj
         for obj in managed_objects
         if obj.type == "MESH"
         and obj.parent is root
+        and object_lod_index(obj) == lod_index
         and obj.get(INSTANCE_ID_PROPERTY) == root.get(INSTANCE_ID_PROPERTY)
         and obj.get(EXPORT_ROLE_PROPERTY, EXPORT_ROLE_VISIBLE) == EXPORT_ROLE_VISIBLE
         and not obj.hide_render
@@ -354,13 +377,21 @@ def _finalize_component_metadata(components):
         )
 
 
-def prepare_asset(context, generator_id, config):
+def prepare_asset(context, generator_id, config, *, lod_index=0):
     """Create evaluated, transformed temporary copies for one generator asset."""
     scene = getattr(context, "scene", None)
     if scene is None:
         raise UnrealExportValidationError("Keine aktive Blender-Szene verfügbar.")
-    spec = get_asset_export_spec(generator_id)
-    root, source_components = _find_source_asset(generator_id)
+    base_spec = get_asset_export_spec(generator_id)
+    spec = (
+        base_spec
+        if lod_index == 0
+        else replace(
+            base_spec,
+            asset_name=lod_asset_name(base_spec.asset_name, lod_index),
+        )
+    )
+    root, source_components = _find_source_asset(generator_id, lod_index)
     token = uuid.uuid4().hex
     collection = bpy.data.collections.new(f"{TEMP_COLLECTION_PREFIX}{token}")
     try:
@@ -368,7 +399,13 @@ def prepare_asset(context, generator_id, config):
     except Exception:
         bpy.data.collections.remove(collection)
         raise
-    prepared = PreparedAsset(spec=spec, source_root=root, collection=collection)
+    prepared = PreparedAsset(
+        spec=spec,
+        source_root=root,
+        collection=collection,
+        lod_index=lod_index,
+        lod_metadata=read_lod_result(root) if lod_index else {},
+    )
 
     try:
         for index, source in enumerate(source_components):
@@ -412,7 +449,7 @@ def prepare_asset(context, generator_id, config):
             "height": float(maximum[2] - minimum[2]),
         }
 
-        if config.generate_simple_collision:
+        if config.generate_simple_collision and lod_index == 0:
             from .collision_generation import create_simple_collision
 
             prepared.collision_objects = create_simple_collision(prepared)
@@ -430,9 +467,9 @@ def prepare_asset(context, generator_id, config):
 
 
 @contextmanager
-def prepared_asset(context, generator_id, config):
+def prepared_asset(context, generator_id, config, *, lod_index=0):
     """Yield one prepared asset and guarantee complete temporary cleanup."""
-    prepared = prepare_asset(context, generator_id, config)
+    prepared = prepare_asset(context, generator_id, config, lod_index=lod_index)
     try:
         yield prepared
     finally:

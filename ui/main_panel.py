@@ -253,6 +253,56 @@ class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
         )
 
 
+class BLENDERTOOL_PT_lod(bpy.types.Panel):
+    """Display the minimal shared hybrid LOD configuration."""
+
+    bl_idname = "BLENDERTOOL_PT_lod"
+    bl_label = "Level of Detail"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "BlenderTool"
+    bl_parent_id = "BLENDERTOOL_PT_main_panel"
+    bl_order = 3
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        settings = getattr(getattr(context, "scene", None), SCENE_PROPERTY_NAME, None)
+        lod = getattr(settings, "lod", None)
+        if lod is None:
+            layout.label(text="LOD settings unavailable", icon="ERROR")
+            return
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        layout.prop(lod, "enabled")
+        controls = layout.column()
+        controls.enabled = lod.enabled
+        controls.prop(lod, "profile")
+        for index in (1, 2, 3):
+            box = controls.box()
+            row = box.row(align=True)
+            row.prop(lod, f"lod{index}_enabled")
+            strategy = box.row()
+            strategy.enabled = bool(getattr(lod, f"lod{index}_enabled"))
+            strategy.prop(lod, f"lod{index}_strategy")
+        try:
+            definition = get_asset_registry().get_by_selection_identifier(
+                settings.lamp_asset_type
+            )
+            native = definition.create_generator().supported_native_lod_indices()
+            label = ", ".join(f"LOD{index}" for index in sorted(native)) or "none"
+            controls.label(text=f"Native levels: {label}", icon="INFO")
+        except Exception as exc:
+            controls.label(text=str(exc), icon="ERROR")
+        actions = controls.column(align=True)
+        actions.operator("blendertool.generate_lods", icon="MOD_DECIM")
+        actions.operator("blendertool.remove_lods", icon="TRASH")
+        status = layout.box()
+        status.label(text=f"Status: {lod.last_status}")
+        if lod.last_summary:
+            status.label(text=lod.last_summary)
+
+
 class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
     """Display non-destructive FBX and manifest export controls."""
 
@@ -262,7 +312,7 @@ class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
     bl_region_type = "UI"
     bl_category = "BlenderTool"
     bl_parent_id = "BLENDERTOOL_PT_main_panel"
-    bl_order = 3
+    bl_order = 4
     bl_options = {"DEFAULT_CLOSED"}
 
     def draw(self, context):
@@ -286,6 +336,9 @@ class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
         collision_row = options.row()
         collision_row.enabled = export.merge_components
         collision_row.prop(export, "generate_simple_collision")
+        lod_row = options.row()
+        lod_row.enabled = bool(getattr(settings.lod, "enabled", False))
+        lod_row.prop(export, "export_lods")
         options.prop(export, "export_json_manifest")
         options.prop(export, "overwrite_existing_files")
 

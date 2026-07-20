@@ -467,6 +467,69 @@ erhalten dieselbe neue UUID. Fremdobjekte werden nicht migriert.
 - Verwaltete Materialien bleiben absichtlich zur stabilen Wiederverwendung im
   Blend-Dokument und werden aktualisiert statt dupliziert.
 
+### LOD-Unterstützung
+
+Das gemeinsame LOD-Modell ist nicht Teil einer konkreten Asset-Definition und
+benötigt keine Asset-ID-Verzweigung. Jeder produktive Generator wählt genau
+eine der folgenden Integrationsstufen.
+
+#### 1. Keine besondere LOD-Unterstützung
+
+Nichts implementieren. `BaseGenerator.native_lod_indices` ist leer und
+Generate, Regenerate, Delete, Material Tuning sowie Export ohne aktivierte LODs
+bleiben unverändert. Wird in der UI `AUTO` gewählt, verwendet das Asset den
+gemeinsamen Fallback. Die Capability `lod` darf nur gesetzt werden, wenn der
+Asset-Typ sichtbare Meshrollen besitzt und der gemeinsame Fallback durch einen
+realen Blender-Test bestanden ist.
+
+#### 2. Gemeinsamen Fallback verwenden
+
+Keine Generator-API überschreiben. Tests müssen mindestens ein Asset mit
+`LOD_STRATEGY_FALLBACK` durch `generate_lods()` schicken und prüfen:
+
+- LOD0-Objekt- und Meshpointer bleiben unverändert;
+- Collisionrollen werden nie kopiert;
+- kleine, explizit geschützte und Multi-Material-Komponenten bleiben erhalten;
+- Slots, Pivot, Transform und Bounds bleiben stabil;
+- Triangle-, Budget-, Silhouetten- und Meshchecks stehen im Ergebnis;
+- eine identische Wiederholung liefert identische Namen und Strukturwerte.
+
+Asset-spezifisch wichtige Rollen können in `LODLevelDefinition.protected_roles`
+geschützt werden. `allowed_roles` begrenzt umgekehrt die einzigen Rollen, die
+reduziert werden dürfen. Eine Rolle darf nicht in beiden Mengen liegen.
+
+#### 3. Einen oder mehrere native Hooks implementieren
+
+Unterstützte Indizes deklarieren und den optionalen Hook implementieren:
+
+```python
+class ExampleAssetGenerator(BaseGenerator):
+    native_lod_indices = frozenset({1, 2})
+
+    def build_native_lod(self, context, index, source_root, collection):
+        # Gespeicherte LOD0-Parameter lesen, vorhandene Builder wiederverwenden,
+        # gezielt Segmente/Details reduzieren und in collection erzeugen.
+        return lod_root
+```
+
+Der zurückgegebene Root muss dieselbe Asset-ID, Variante und Instanz-UUID
+verwenden, unter `source_root` mit Identity-Lokaltransform liegen und direkte
+sichtbare Meshkinder mit expliziten Komponenten- und Materialrollen besitzen.
+Der Hook darf keine Collision erzeugen, keine LOD0-Datablocks referenzierend
+mutieren und keine eigenen finalen Namen erfinden; `lod/generation.py` setzt
+die zentralen `_LOD1`- bis `_LOD3`-Namen.
+
+Ein bewusst entfallener Material-/Komponentenrolle wird im Qualitätsresultat
+als `removed_component_roles` dokumentiert. Slots beibehaltener Rollen müssen
+in gleicher Reihenfolge bestehen bleiben. Kritische Qualitätsfehler führen bei
+aktivem `fallback_on_native_failure` zum gemeinsamen Fallback, andernfalls zum
+vollständigen Abbruch und Stage-Cleanup.
+
+`ParkBenchGenerator.build_native_lod()` ist das reale Referenzbeispiel. Es
+liest die auf LOD0 gespeicherten Parameter, verwendet dieselben Meshbuilder und
+Materialpfade und reduziert Rundprofilsegmente, Kurvenschritte, Bevels,
+Zierrolle, Fastener und ab LOD2 den Mittelträger.
+
 ## Beispiele
 
 ### Minimales vollständiges Beispiel
@@ -565,6 +628,9 @@ Asset-ID-Verzweigung in UI, Lifecycle, Materialsystem, Export oder Manifest.
 - [ ] parallele Asset-Typen beeinflussen sich nicht
 - [ ] Style-Presets funktionieren
 - [ ] Material-Tuning funktioniert und bleibt profilisoliert
+- [ ] Fallback-LOD oder native Hooks mit realer Geometrie getestet
+- [ ] LOD0 bleibt unverändert; LOD-Namen und Wiederholung sind deterministisch
+- [ ] LOD-Qualität, Materialslots, Pivot/Bounds und Collision-Trennung geprüft
 - [ ] Collision funktioniert und ist konvex/materiallos
 - [ ] Merge funktioniert und Material-Slots bleiben korrekt
 - [ ] Komponentenexport funktioniert
@@ -598,6 +664,10 @@ Aus dem Repository-Root mit Blender 4.5.1 LTS:
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
   --python tests/public_trash_can_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/lod_system_test.py
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `

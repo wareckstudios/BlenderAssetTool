@@ -2,6 +2,8 @@
 
 from ..assets.metadata import (
     INSTANCE_ID_PROPERTY,
+    COMPONENT_ROLE_PROPERTY,
+    LOD_INDEX_PROPERTY,
     migrate_legacy_hierarchy,
     object_asset_id,
 )
@@ -43,6 +45,8 @@ def _selected_instance_id(context, definition):
         obj
         for obj in get_generated_objects(definition.asset_id)
         if obj.type == "EMPTY"
+        and obj.get(COMPONENT_ROLE_PROPERTY) == "ROOT"
+        and int(obj.get(LOD_INDEX_PROPERTY, 0)) == 0
     ]
     if not roots:
         return None

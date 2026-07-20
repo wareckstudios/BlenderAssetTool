@@ -67,6 +67,11 @@ class BlenderToolUnrealExportProperties(bpy.types.PropertyGroup):
         description="Erlaubt das atomare Ersetzen vorhandener FBX- und JSON-Dateien",
         default=False,
     )
+    export_lods: BoolProperty(
+        name="Export Generated LODs",
+        description="Exportiert persistente LOD1-LOD3 als getrennte Unreal-FBX-Dateien",
+        default=False,
+    )
 
 
 def get_unreal_export_property_group(context):
@@ -84,6 +89,8 @@ def get_unreal_export_config(context, export_mode=None):
     properties = get_unreal_export_property_group(context)
     raw_directory = properties.export_directory.strip()
     directory = bpy.path.abspath(raw_directory) if raw_directory else ""
+    settings = getattr(getattr(context, "scene", None), "blender_tool", None)
+    lod_enabled = bool(getattr(getattr(settings, "lod", None), "enabled", False))
     return UnrealExportConfig(
         export_directory=directory,
         export_mode=export_mode or properties.export_mode,
@@ -92,4 +99,5 @@ def get_unreal_export_config(context, export_mode=None):
         generate_simple_collision=bool(properties.generate_simple_collision),
         export_json_manifest=bool(properties.export_json_manifest),
         overwrite_existing_files=bool(properties.overwrite_existing_files),
+        export_lods=bool(properties.export_lods) and lod_enabled,
     )

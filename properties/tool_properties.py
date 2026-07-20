@@ -17,6 +17,7 @@ from ..styles.style_config import (
 )
 from .material_tuning_properties import BlenderToolMaterialTuningProperties
 from .export_properties import BlenderToolUnrealExportProperties
+from .lod_properties import BlenderToolLODProperties
 
 
 _PRESET_UPDATE_GUARD = "_blendertool_applying_style_preset"
@@ -268,6 +269,7 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
         items=_registered_asset_variant_items,
     )
     unreal_export: PointerProperty(type=BlenderToolUnrealExportProperties)
+    lod: PointerProperty(type=BlenderToolLODProperties)
 
 
 _REGISTERED_CLASSES = []
@@ -378,6 +380,7 @@ def register():
         BlenderToolStyleProperties,
         *asset_property_classes,
         BlenderToolMaterialTuningProperties,
+        BlenderToolLODProperties,
         BlenderToolUnrealExportProperties,
         BlenderToolProperties,
     )

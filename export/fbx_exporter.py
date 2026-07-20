@@ -9,15 +9,18 @@ import uuid
 import bpy
 
 from ..assets.registry import get_asset_registry
+from ..lod.generation import persistent_lod_roots
+from ..assets.metadata import object_lod_index
 from .export_config import (
     FBX_EXPORT_SETTINGS,
     UnrealExportError,
     UnrealExportValidationError,
     get_asset_export_spec,
+    lod_fbx_path,
     output_paths,
 )
 from .export_preparation import prepared_asset, source_asset_exists
-from .manifest_writer import build_manifest, write_manifest
+from .manifest_writer import build_lod_manifest_entry, build_manifest, write_manifest
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,8 @@ class ExportResult:
     material_names: tuple
     component_names: tuple
     object_states: tuple
+    lod_fbx_paths: tuple = ()
+    lod_object_states: tuple = ()
 
 
 def _validate_base_directory(config):
@@ -271,15 +276,47 @@ def export_lamp_type(
     _validate_destination(config, fbx_path, manifest_path)
     _ensure_target_directory(base_directory, fbx_path.parent)
 
+    lod_indices = (
+        tuple(object_lod_index(root) for root in persistent_lod_roots(generator_id))
+        if config.export_lods
+        else ()
+    )
+    if config.export_lods and not lod_indices:
+        raise UnrealExportValidationError(
+            f"No generated LODs exist for '{generator_id}'; generate/update them first."
+        )
+    lod_paths = tuple(
+        lod_fbx_path(
+            config,
+            spec,
+            index,
+            use_type_subdirectory=use_type_subdirectory,
+        )
+        for index in lod_indices
+    )
+    if not config.overwrite_existing_files:
+        existing_lods = [path for path in lod_paths if path.exists()]
+        if existing_lods:
+            raise UnrealExportValidationError(
+                "LOD export file exists and overwrite is disabled: "
+                + ", ".join(str(path) for path in existing_lods)
+            )
+
     token = uuid.uuid4().hex
     temporary_fbx = _temporary_path(fbx_path, token)
     temporary_manifest = _temporary_path(manifest_path, token)
+    temporary_lod_paths = tuple(
+        _temporary_path(path, f"{token}_lod{index}")
+        for index, path in zip(lod_indices, lod_paths)
+    )
     manifest = None
     object_states = ()
     dimensions_m = {}
     collision_names = ()
     material_names = ()
     component_names = ()
+    lod_object_states = []
+    lod_entries = []
 
     try:
         with prepared_asset(context, generator_id, config) as prepared:
@@ -290,14 +327,54 @@ def export_lamp_type(
                 entry["name"] for entry in prepared.material_entries()
             )
             component_names = prepared.component_names
-            if config.export_json_manifest:
-                write_manifest(temporary_manifest, manifest)
-
             with _temporary_component_names(prepared):
                 object_states = _capture_object_states(prepared.export_objects)
+                if config.export_lods:
+                    lod_entries.append(
+                        build_lod_manifest_entry(
+                            prepared,
+                            config,
+                            object_states,
+                            collision_names=collision_names,
+                        )
+                    )
                 _export_fbx(context, prepared.export_objects, temporary_fbx)
 
+        for index, temporary_lod in zip(lod_indices, temporary_lod_paths):
+            with prepared_asset(
+                context,
+                generator_id,
+                config,
+                lod_index=index,
+            ) as prepared:
+                with _temporary_component_names(prepared):
+                    states = _capture_object_states(prepared.export_objects)
+                    lod_object_states.append((index, states))
+                    lod_entries.append(
+                        build_lod_manifest_entry(
+                            prepared,
+                            config,
+                            states,
+                            collision_names=collision_names,
+                        )
+                    )
+                    _export_fbx(context, prepared.export_objects, temporary_lod)
+
+        if config.export_lods:
+            manifest["lod_system"] = {
+                "enabled": True,
+                "file_structure": "separate_fbx_per_lod",
+                "lod0_keeps_base_name": True,
+                "collision_file": fbx_path.name if collision_names else None,
+                "collision_exported_once": True,
+                "levels": sorted(lod_entries, key=lambda value: value["lod_index"]),
+            }
+        if config.export_json_manifest:
+            write_manifest(temporary_manifest, manifest)
+
         os.replace(temporary_fbx, fbx_path)
+        for temporary_lod, final_lod in zip(temporary_lod_paths, lod_paths):
+            os.replace(temporary_lod, final_lod)
         if config.export_json_manifest:
             os.replace(temporary_manifest, manifest_path)
         return ExportResult(
@@ -311,10 +388,14 @@ def export_lamp_type(
             material_names=material_names,
             component_names=component_names,
             object_states=object_states,
+            lod_fbx_paths=lod_paths,
+            lod_object_states=tuple(lod_object_states),
         )
     except Exception:
         _safe_unlink(temporary_fbx)
         _safe_unlink(temporary_manifest)
+        for temporary_lod in temporary_lod_paths:
+            _safe_unlink(temporary_lod)
         raise
 
 
@@ -344,6 +425,28 @@ def export_all_asset_types(context, config):
             use_type_subdirectory=True,
         )
         _validate_destination(config, fbx_path, manifest_path)
+        if config.export_lods:
+            roots = persistent_lod_roots(generator_id)
+            if not roots:
+                raise UnrealExportValidationError(
+                    f"No generated LODs exist for '{generator_id}'."
+                )
+            if not config.overwrite_existing_files:
+                existing_lods = [
+                    lod_fbx_path(config, spec, object_lod_index(root), True)
+                    for root in roots
+                    if lod_fbx_path(
+                        config,
+                        spec,
+                        object_lod_index(root),
+                        True,
+                    ).exists()
+                ]
+                if existing_lods:
+                    raise UnrealExportValidationError(
+                        "LOD export file exists and overwrite is disabled: "
+                        + ", ".join(str(path) for path in existing_lods)
+                    )
         try:
             fbx_path.parent.relative_to(base_directory)
         except ValueError as exc:

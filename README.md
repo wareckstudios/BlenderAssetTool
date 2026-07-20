@@ -60,11 +60,14 @@ Installation sowie temporäres Benutzerprofil vollständig.
 6. Unter **Material Tuning** kleine typabhängige Abweichungen einstellen und
    mit **Apply Material Tuning** ohne Geometrieneuerzeugung anwenden.
 7. **Reset Material Defaults** stellt das ausgewählte Profil wieder her.
-8. **Delete Asset** löscht die ausgewählte oder einzige Instanz; **Erzeugte
+8. Unter **Level of Detail** LOD-Erzeugung aktivieren, Qualitätsprofil und
+   Strategie je Stufe wählen und **Generate / Update LODs** ausführen.
+9. **Delete Asset** löscht die ausgewählte oder einzige Instanz; **Erzeugte
    Assets löschen** entfernt alle verwalteten Objekte aus
    `BlenderTool_Generated`.
-9. Unter **Unreal Export** einen existierenden Exportordner wählen, Optionen
-   prüfen und den ausgewählten Typ oder alle registrierten Assets exportieren.
+10. Unter **Unreal Export** einen existierenden Exportordner wählen, optional
+    **Export Generated LODs** aktivieren und den ausgewählten Typ oder alle
+    registrierten Assets exportieren.
 
 Classic, Bad und Rich Street Lamp, beide Parkbankvarianten und die Mülltonne können
 gleichzeitig in derselben Szene existieren. Jeder Typ besitzt eine stabile
@@ -82,8 +85,9 @@ Collision und Export fragen diese zentrale Registry ab; neue Typen benötigen
 keine parallelen ID-Mappings oder `if`/`elif`-Ketten.
 
 `BaseGenerator` übernimmt Generate, isoliertes Regenerate, Delete, Validierung,
-Komponentenermittlung und temporäres Cleanup. Generatoren implementieren nur
-`build_asset()` und ihre konkrete Geometrie. Ownership wird durch Custom
+Komponentenermittlung, optionale native LOD-Hook-Erkennung und temporäres
+Cleanup. Generatoren implementieren `build_asset()` und nur bei Bedarf
+`build_native_lod()`. Ownership wird durch Custom
 Properties mit Asset-ID, Variante, Instanz-UUID, Komponenten-, Export- und
 Collisionrolle sowie Generatorversion ausgedrückt. Die alten 0.10-Felder
 bleiben für bestehende Szenen erhalten und werden bei Bedarf defensiv ergänzt.
@@ -99,6 +103,29 @@ die radiale und hohle Mülltonnenkonstruktion in
 [`docs/PUBLIC_TRASH_CAN_TECHNICAL.md`](docs/PUBLIC_TRASH_CAN_TECHNICAL.md);
 alle reproduzierbaren Prüfkommandos stehen in
 [`docs/TESTING.md`](docs/TESTING.md).
+
+## Generisches hybrides LOD-System
+
+BlenderTool unterstützt zentral `LOD0` bis `LOD3`. LOD0 bleibt immer die
+unveränderte produktive Geometrie. `AUTO` bevorzugt einen nativen
+Generator-Hook und verwendet andernfalls den kontrollierten gemeinsamen
+Fallback. Die Parkbank besitzt native LOD1–LOD3; Lampen und Public Trash Can
+nutzen den gemeinsamen Fallback.
+
+Der Fallback decimiert ausschließlich evaluierte Meshkopien. Geschützte
+Rollen, kleine Komponenten und Komponenten mit mehreren verwendeten
+Materialindizes bleiben unangetastet. Danach werden Normalen, Degenerates,
+lose Geometrie, Triangles, Budget, sechs Ansichts-Silhouetten, Bounds, Pivot,
+Transforms und Materialslots geprüft. Kritische Verstöße werden nicht
+persistiert oder exportiert; Budgetabweichungen und sichere Fallbacks stehen im
+Status und Manifest.
+
+Persistent erzeugte Stufen heißen `SM_Asset_LOD1` bis `SM_Asset_LOD3`.
+Regenerate/Delete des Basisassets räumt sie mit derselben Instanz-UUID auf,
+Material Tuning aktualisiert nur die gemeinsam verwendeten Materialien. Die
+vollständigen Profile, Toleranzen, Lifecycle-, Manifest- und manuellen
+Unreal-Prüfschritte stehen in
+[`docs/LOD_SYSTEM.md`](docs/LOD_SYSTEM.md).
 
 ## Gemeinsames Style-System
 
@@ -458,7 +485,10 @@ manuell ausgewählte Blender-Objekte werden nicht berücksichtigt.
    aktiviert lassen.
 3. Mit **Export Selected Lamp Type** nur den im Lamp Generator gewählten Typ
    exportieren oder mit **Export All Assets** alle fünf Typen schreiben.
-4. **Overwrite Existing Files** nur aktivieren, wenn vorhandene FBX- und
+4. **Export Generated LODs** nur aktivieren, wenn die gewählten Assets zuvor
+   über **Generate / Update LODs** geprüft wurden. LOD1–LOD3 werden als
+   getrennte FBX-Dateien geschrieben.
+5. **Overwrite Existing Files** nur aktivieren, wenn vorhandene FBX- und
    JSON-Dateien atomar ersetzt werden dürfen.
 
 Der Einzelexport schreibt `SM_<Lampentyp>.fbx` und optional die gleichnamige
@@ -468,6 +498,7 @@ JSON-Datei direkt in den Exportordner. **Export All Lamp Types** erzeugt:
 <Exportordner>/
 ├── ClassicStreetLamp/
 │   ├── SM_ClassicStreetLamp.fbx
+│   ├── SM_ClassicStreetLamp_LOD1.fbx   (optional)
 │   └── SM_ClassicStreetLamp.json
 ├── BadStreetLamp/
 │   ├── SM_BadStreetLamp.fbx
@@ -477,6 +508,9 @@ JSON-Datei direkt in den Exportordner. **Export All Lamp Types** erzeugt:
 │   └── SM_RichStreetLamp.json
 ├── ParkBench/
 │   ├── SM_ParkBench.fbx
+│   ├── SM_ParkBench_LOD1.fbx           (optional)
+│   ├── SM_ParkBench_LOD2.fbx           (optional)
+│   ├── SM_ParkBench_LOD3.fbx           (optional)
 │   └── SM_ParkBench.json
 └── PublicTrashCan/
     ├── SM_PublicTrashCan.fbx
@@ -491,6 +525,9 @@ werden ausgewertet, transformiert, optional zusammengeführt und exportiert.
 Modifier, Meshdaten, Transformationen, Materialien und Custom Properties der
 Originalobjekte bleiben unverändert. Die temporäre Collection sowie alle
 temporären Objekt- und Mesh-Daten werden bei Erfolg und bei Fehlern entfernt.
+Bei zusätzlichem LOD-Export wird derselbe Vorbereitungspfad pro persistenter
+Stufe verwendet; die Source-Szene und die persistenten LOD-Meshes bleiben
+ebenfalls unverändert.
 
 Die Position und Z-Rotation des Asset-Roots in der Arbeitsszene sind für den
 Export irrelevant. Die Exportkopien werden im lokalen Root-Raum aufgebaut,
@@ -543,6 +580,11 @@ werden alle Komponenten gemeinsam in eine FBX-Datei geschrieben, behalten aber
 ihre aussagekräftigen Objektnamen. Modifier können auch in diesem Modus auf den
 temporären Kopien angewendet werden.
 
+Zusätzliche Stufen verwenden im Merge-Modus exakt `SM_Asset_LOD1`,
+`SM_Asset_LOD2` und `SM_Asset_LOD3`. Im Komponentenmodus erhält jede
+Komponente denselben LOD-Suffix. Selected und All teilen diese zentrale
+Benennung.
+
 ### Simple Collision
 
 Collision ist in Version 0.13 weiterhin nur zusammen mit **Merge Components** vorgesehen.
@@ -559,6 +601,8 @@ Die Option erzeugt wenige geschlossene, konvexe und materiallose Primitive:
 Die Namen folgen der Unreal-Konvention, beispielsweise
 `UCX_SM_ClassicStreetLamp_00`. UCX-Objekte existieren ausschließlich während
 des Exports und werden nie in `BlenderTool_Generated` gespeichert.
+Sie werden ausschließlich aus LOD0 erzeugt und genau einmal in der Basis-FBX
+exportiert. Keine zusätzliche LOD-Datei enthält oder reduziert Collision.
 
 ### Material-Slots und JSON-Manifest
 
@@ -580,6 +624,12 @@ Das optionale Manifest enthält mindestens:
 - Style-Preset und vollständigen `StyleConfig`-Snapshot
 - FBX-Achsen-, Unit- und Exportoptionen
 
+Bei aktiviertem LOD-Export ergänzt `lod_system.levels` pro Stufe Strategie,
+Triangles, Zielbudget, Reduktionsquote, Qualitätsgrenzen und Checks,
+Materialslots/-rollen, Pivot, Transformation, Bounds, Objektnamen,
+Collision-Zuordnung, Warnungen sowie Fallback- und Fehlerstatus. Ohne
+aktivierten LOD-Export wird kein `lod_system`-Block geschrieben.
+
 Alle Werte sind JSON-kompatibel; das Manifest dient als Dokumentation und
 Vorbereitung einer späteren Unreal-Integration.
 
@@ -594,6 +644,8 @@ Vorbereitung einer späteren Unreal-Integration.
   Unreal-Material-Instances verwendet werden; die Slotnamen bleiben erhalten.
 - Bei UCX-Exporten automatische Collision-Erzeugung deaktivieren und die
   importierten Custom-Collision-Meshes verwenden.
+- Zusätzliche Dateien im Static Mesh Editor über **LOD Import > Import LOD
+  Level** der passenden Stufe zuweisen; LOD0 behält den Basisnamen.
 
 ## Architektur und Tests
 
@@ -619,6 +671,12 @@ Vorbereitung einer späteren Unreal-Integration.
   Komponentenrollen und lokale Collision-Strategie.
 - `generators/public_trash_can_generator.py`: radiale, hohle Geometrie,
   wertbasierte Styles und lokale Zylinder-Collision.
+- `lod/model.py`: immutable LOD0–LOD3-Konfiguration, Strategien, Profile,
+  Budgets und zentrale Unreal-Namen.
+- `lod/quality.py`: evaluierte Triangle-, Silhouetten-, Bounds-, Pivot-,
+  Transform-, Material- und Meshvalidierung.
+- `lod/generation.py`: transaktionale native/Fallback-Erzeugung, kontrollierte
+  Decimation, persistenter Lifecycle und Cleanup.
 - `materials/material_roles.py`: stabile semantische Rollen und Custom
   Properties.
 - `materials/material_profiles.py`: unveränderliche Profile für Lampen,
@@ -641,6 +699,8 @@ Vorbereitung einer späteren Unreal-Integration.
 - `export/manifest_writer.py`: JSON-kompatible Asset-Metadaten.
 - `properties/export_properties.py`: UI-Speicher und unveränderlicher
   Exportkonfigurations-Snapshot.
+- `properties/lod_properties.py` und `operators/lod.py`: minimale UI-Adaption
+  sowie Generate/Update/Remove für LODs.
 - `properties/`: getrennte validierte Parameter-Snapshots aller Asset-Typen.
 - `operators/asset_lifecycle.py` und `operators/generic_asset.py`: gemeinsamer
   Dispatch und generische Aktionen; die bisherigen Lampen-Operator-IDs bleiben
@@ -653,6 +713,10 @@ Vorbereitung einer späteren Unreal-Integration.
   Lifecycle, Collision, Export und Manifest.
 - `tests/public_trash_can_test.py`: radiale Verteilung, Open Top, Liner,
   Manifold/Normalen, Budgets, Lifecycle, Collision, Export und Manifest.
+- `tests/lod_system_test.py`: Konfigurationsfehler, native Parkbank,
+  gemeinsamer Fallback, alle Stufen, Qualitätsfehler, Idempotenz,
+  Material-Tuning, Selected/All, Merge an/aus, UCX-Trennung, Manifest und
+  Blender-FBX-Reimport.
 - `tests/unreal_export_smoke.py`: Unverändertheits-, Merge-, Batch-, Fehler-
   und Dateitests.
 - `tests/fbx_roundtrip_test.py`: Reimport in eine eigenständige saubere
@@ -675,6 +739,7 @@ blender --background --factory-startup --python tests/addon_installation_test.py
 blender --background --factory-startup --python tests/asset_framework_test.py
 blender --background --factory-startup --python tests/park_bench_test.py
 blender --background --factory-startup --python tests/public_trash_can_test.py
+blender --background --factory-startup --python tests/lod_system_test.py
 blender --background --factory-startup --python tests/blender_smoke_test.py
 ```
 
@@ -692,8 +757,11 @@ vollständige Add-on über `addon_utils.enable()` beziehungsweise `disable()`.
   Lichtwirkung wird derzeit über die trübe Glaskuppel dargestellt.
 - Keine automatische Unreal-Materialerzeugung, keine Textur-Bakes und kein
   direkter Import in ein Unreal-Projekt.
-- Keine LOD-Erzeugung; Collision besteht bewusst nur aus wenigen groben,
-  konvexen UCX-Primitiven.
+- Die geometrische Silhouettenprüfung approximiert die konvexe Außenkontur;
+  konkave Löcher und inneres Detail-Popping benötigen eine Sichtprüfung.
+- Zusätzliche LODs werden als getrennte FBX-Dateien exportiert und in Unreal
+  manuell über **Import LOD Level** zugeordnet; kein Unreal-HLOD, Nanite,
+  Streaming oder automatischer Unreal-Import.
 - Simple Collision wird nur bei aktiviertem Merge Components unterstützt.
 - Der Export verarbeitet ausschließlich registrierte Assets mit der Capability
   `unreal_fbx_export`; in 0.13 sind dies drei Straßenlaternen, die Parkbank und

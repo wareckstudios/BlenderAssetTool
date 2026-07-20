@@ -8,6 +8,7 @@ from types import MappingProxyType
 from ..assets.catalog import BUILTIN_ASSET_IDS
 from ..assets.registry import UnknownAssetError, get_asset_registry
 from ..version import ADDON_VERSION_STRING
+from ..lod.model import lod_asset_name
 
 BLENDER_TOOL_VERSION = ADDON_VERSION_STRING
 EXPORT_MODE_SELECTED = "SELECTED"
@@ -93,6 +94,7 @@ class UnrealExportConfig:
     generate_simple_collision: bool = True
     export_json_manifest: bool = True
     overwrite_existing_files: bool = False
+    export_lods: bool = False
 
     def __post_init__(self):
         if self.export_mode not in EXPORT_MODES:
@@ -105,6 +107,7 @@ class UnrealExportConfig:
             "generate_simple_collision",
             "export_json_manifest",
             "overwrite_existing_files",
+            "export_lods",
         ):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"Exportwert '{name}' muss boolesch sein.")
@@ -127,6 +130,7 @@ class UnrealExportConfig:
             "generate_simple_collision": self.generate_simple_collision,
             "export_json_manifest": self.export_json_manifest,
             "overwrite_existing_files": self.overwrite_existing_files,
+            "export_lods": self.export_lods,
         }
 
 
@@ -161,3 +165,12 @@ def output_paths(config, spec, use_type_subdirectory=False):
         target_directory / spec.fbx_filename,
         target_directory / spec.manifest_filename,
     )
+
+
+def lod_fbx_path(config, spec, index, use_type_subdirectory=False):
+    """Resolve one additional LOD FBX beside the unchanged LOD0 output."""
+    base_directory = config.resolved_export_directory()
+    target_directory = (
+        base_directory / spec.folder_name if use_type_subdirectory else base_directory
+    )
+    return target_directory / f"{lod_asset_name(spec.asset_name, index)}.fbx"

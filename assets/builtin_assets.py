@@ -58,6 +58,7 @@ _COMMON_CAPABILITIES = frozenset(
         "simple_collision",
         "unreal_fbx_export",
         "json_manifest",
+        "lod",
     }
 )
 _DEFAULT_VARIANT = (VariantDefinition("default", "Standard"),)

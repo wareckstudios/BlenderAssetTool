@@ -43,6 +43,7 @@ PUBLIC_TRASH_CAN_CAPABILITIES = frozenset(
         "simple_collision",
         "unreal_fbx_export",
         "json_manifest",
+        "lod",
     }
 )
 
