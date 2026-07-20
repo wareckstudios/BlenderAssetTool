@@ -5,6 +5,7 @@ from .bad_street_lamp_generator import BadStreetLampGenerator
 from .classic_street_lamp_generator import ClassicStreetLampGenerator
 from .rich_street_lamp_generator import RichStreetLampGenerator
 from .park_bench_generator import ParkBenchGenerator
+from .public_trash_can_generator import PublicTrashCanGenerator
 
 
 __all__ = (
@@ -13,4 +14,5 @@ __all__ = (
     "ClassicStreetLampGenerator",
     "RichStreetLampGenerator",
     "ParkBenchGenerator",
+    "PublicTrashCanGenerator",
 )

@@ -1,6 +1,6 @@
 # Asset-Pipeline-Roadmap
 
-Stand: BlenderTool 0.12.0, Blender 4.5.1 LTS.
+Stand: BlenderTool 0.13.0, Blender 4.5.1 LTS.
 
 Der bereits erfolgreich durchgeführte manuelle Unreal-Importtest der drei
 Straßenlaternen bleibt abgeschlossen und ist keine offene Roadmap-Aufgabe.
@@ -103,7 +103,7 @@ Ergebnis
 Status
 : Abgeschlossen mit 0.12.0.
 
-## 3. Optional: Mülltonne als weiterer Architekturtest
+## 3. Mülltonne als weiterer Architekturtest — abgeschlossen
 
 Ziel
 : Mit einem kompakten, hohlen beziehungsweise mehrteiligen Asset prüfen, ob
@@ -111,8 +111,7 @@ Ziel
   Sonderlogik im Kern skalieren.
 
 Abgrenzung
-: Nur wenn die Parkbank noch konkrete Architekturfragen offenlegt. Keine
-  Deckelanimation, Physiksimulation, Verschmutzungs- oder Füllzustände.
+: Keine Deckelanimation, Physiksimulation, Verschmutzungs- oder Füllzustände.
 
 Voraussetzungen
 
@@ -133,6 +132,29 @@ Mögliche Risiken
 - Innen-/Außenflächen können Normalen-, Manifold- oder Merge-Probleme zeigen.
 - Eine bewegliche Deckelkomponente könnte vorschnell Animationsanforderungen in
   den Scope ziehen.
+
+Ergebnis
+
+- `public_trash_can` ist als lokale Definition mit `flared_open_top`
+  registriert; die optionale zweite Variante wurde nicht künstlich ergänzt.
+- Radial wiederholte Lamellen liegen in zwei semantischen Meshkomponenten,
+  nicht in Einzelobjekten; der hohle Liner besitzt geprüfte Innen- und
+  Außennormalen.
+- Alle sichtbaren Komponenten sind geschlossen manifold, während die
+  Baugruppe über einen annularen Top-Ring tatsächlich offen bleibt.
+- Vorhandene Materialrollen werden profilisoliert wiederverwendet; Lampen- und
+  Parkbankprofile blieben unverändert.
+- Eine lokale geschlossene Zylinder-UCX, Komponenten-/Merge-FBX, Manifest und
+  Fünf-Asset-Roundtrip sind abgedeckt.
+- Die gemessenen evaluierten Defaultbudgets liegen je nach Style zwischen
+  1.728 und 6.368 Vertices und damit unter allen Zielwerten.
+- Der einzige gemeinsame Kernumbau ist das öffentliche Bereitstellen des
+  vorhandenen generischen Zylinder-Collision-Builders; es gibt keinen
+  Mülltonnen-Fallblock.
+
+Status
+: Abgeschlossen mit 0.13.0. Nächster Hauptschritt ist das generische hybride
+  LOD-System.
 
 ## 4. Generisches hybrides LOD-System
 

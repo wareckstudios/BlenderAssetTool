@@ -296,6 +296,44 @@ _PROFILE_SEQUENCE = (
             ),
         },
     ),
+    _profile(
+        "public_trash_can",
+        "Public Trash Can",
+        "PublicTrashCan",
+        {
+            MaterialRole.PAINTED_METAL: MaterialDefinition(
+                "Dunkel lackierte Körperlamellen",
+                (0.025, 0.030, 0.035, 1.0),
+                metallic=0.66,
+                roughness=0.48,
+                coat_weight=0.12,
+                coat_roughness=0.24,
+                roughness_variation=0.032,
+                noise_scale=46.0,
+                bump_strength=0.0025,
+            ),
+            MaterialRole.METAL_DECORATIVE: MaterialDefinition(
+                "Robustes silbernes Ringmetall",
+                (0.42, 0.46, 0.49, 1.0),
+                metallic=0.86,
+                roughness=0.32,
+                coat_weight=0.06,
+                coat_roughness=0.18,
+                roughness_variation=0.020,
+                noise_scale=58.0,
+                bump_strength=0.0015,
+            ),
+            MaterialRole.METAL_PRIMARY: MaterialDefinition(
+                "Matter dunkler Innenbehälter",
+                (0.012, 0.015, 0.018, 1.0),
+                metallic=0.24,
+                roughness=0.70,
+                roughness_variation=0.012,
+                noise_scale=34.0,
+                bump_strength=0.001,
+            ),
+        },
+    ),
 )
 
 

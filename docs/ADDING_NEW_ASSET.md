@@ -2,7 +2,7 @@
 
 ## Überblick
 
-BlenderTool 0.12 besitzt ein registrierungsbasiertes Asset-Framework. Ein
+BlenderTool 0.13 besitzt ein registrierungsbasiertes Asset-Framework. Ein
 Asset-Typ liefert seine Geometrie selbst, beschreibt aber Parameter, Varianten,
 Materialrollen, Collision, Merge, Export, Manifest und UI in genau einer
 `AssetDefinition`. Die gemeinsame Infrastruktur übernimmt Registrierung,
@@ -166,7 +166,7 @@ Geometrie. Nicht überschrieben werden sollen:
 Der Basisklasse gehören UUID-Erzeugung, Variantenprüfung, finale Metadaten,
 isolierte Transaktion, Namenskanonisierung und Lifecycle-Dispatch. Der
 Generator führt bei einem Fehler seine in diesem Aufruf bereits erzeugten
-Objekte und Mesh-Datablocks zurück. Lampen und Parkbank zeigen das Muster
+Objekte und Mesh-Datablocks zurück. Lampen, Parkbank und Mülltonne zeigen das Muster
 `created_objects` plus `remove_objects(...)` im Exception-Pfad.
 
 ### 4. Komponentenrollen und Materialien setzen
@@ -322,7 +322,7 @@ Collisionobjekte erhalten automatisch:
 - dieselbe Asset- und Instanz-ID wie die Quelle;
 - keine Materialien.
 
-Collision bleibt in 0.12 an `merge_components=True` gebunden. Alternative
+Collision bleibt in 0.13 an `merge_components=True` gebunden. Alternative
 Strategien sind im Modell vorgesehen, aber noch nicht implementiert.
 
 ### 10. Merge und Export bestimmen
@@ -342,7 +342,7 @@ Modifier auf Quellen anwenden.
 Das exportierte Hauptmesh liegt im Root-lokalen Raum, wird unten auf `Z = 0`
 normalisiert und besitzt Location/Rotation `0` sowie Scale `1`. Diese Regeln
 dürfen asset-spezifisch nur über einen dokumentierten späteren Export-Hook
-verändert werden; 0.12 implementiert keinen solchen Sonderfall.
+verändert werden; 0.13 implementiert keinen solchen Sonderfall.
 
 ### 11. Manifest ergänzen
 
@@ -404,7 +404,7 @@ dauerhaften Roots und Komponenten direkt in `BlenderTool_Generated`. Die
 Collection trägt `blender_tool_storage_layout = "FLAT_COMPATIBLE_0_11"`.
 Instanzen werden logisch über Metadaten gruppiert. Die Helfer
 `asset_collection_name()` und `instance_collection_name()` reservieren bereits
-konforme Namen, werden aber auch in 0.12 nicht zur Umstrukturierung alter Szenen
+konforme Namen, werden aber auch in 0.13 nicht zur Umstrukturierung alter Szenen
 verwendet.
 
 Exportkopien und UCX-Objekte liegen nur in einer temporären Exportcollection
@@ -518,6 +518,31 @@ beiden Support-Rollen jeweils einen integrierten Seitenrahmen. Collision
 gruppiert diese Rollen und verwendet keine Namenssuche. Maße, Budgets und
 bekannte Grenzen stehen in `docs/PARK_BENCH_TECHNICAL.md`.
 
+### Reales Referenzbeispiel: Public Trash Can
+
+`public_trash_can` zeigt in 0.13 dieselben Verträge für radiale und hohle
+Assets:
+
+- `assets/public_trash_can.py` registriert ausschließlich lokale Parameter,
+  Rollen, Collision, Export und Manifestdaten;
+- `generators/public_trash_can_generator.py` fasst alle geraden Lamellen sowie
+  alle geneigten oberen Streben jeweils in einer semantischen Komponente
+  zusammen. Gleichmäßige Winkelverteilung ersetzt Einzelobjekte;
+- der Liner ist ein geschlossenes Gefäß mit Außenwand, Innenwand, Boden und
+  Rand. Der annular aufgebaute Top-Ring lässt die Einwurfmitte offen, ohne
+  non-manifold Einzelkomponenten zu erzeugen;
+- kontrollierte Überlappungen zwischen Ringen und Lamellen bleiben beim
+  generischen Merge erhalten. Der Export arbeitet ausschließlich auf
+  temporären Kopien und dedupliziert Materialslots;
+- das Profil verwendet vorhandene Rollen für dunkle Lamellen, helle Ringe und
+  den matten Liner. Wiederholte Elemente erhalten kein eigenes Material;
+- `public_trash_can_collision()` erzeugt über den generischen
+  `cylinder_geometry()`-Helfer genau ein geschlossenes konvexes UCX-Primitive.
+
+Meshqualität, Innen-/Außennormalen, Open-Top-Roundtrip, Maße und Budgets stehen
+in `docs/PUBLIC_TRASH_CAN_TECHNICAL.md`. Das Beispiel benötigt keine
+Asset-ID-Verzweigung in UI, Lifecycle, Materialsystem, Export oder Manifest.
+
 ## Prüfcheckliste
 
 - [ ] stabile, eindeutige Asset-ID festgelegt
@@ -572,6 +597,10 @@ Aus dem Repository-Root mit Blender 4.5.1 LTS:
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
+  --python tests/public_trash_can_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
   --python tests/blender_smoke_test.py
 ```
 
@@ -585,6 +614,6 @@ isoliert installieren:
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.12.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.13.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```

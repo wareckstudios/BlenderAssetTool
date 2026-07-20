@@ -33,6 +33,9 @@ from BlenderTool.generators.rich_street_lamp_generator import (
 from BlenderTool.generators.park_bench_generator import (
     PARK_BENCH_GENERATOR_ID,
 )
+from BlenderTool.generators.public_trash_can_generator import (
+    PUBLIC_TRASH_CAN_GENERATOR_ID,
+)
 from BlenderTool.assets.registry import get_asset_registry
 from BlenderTool.properties.tool_properties import (
     CLASSIC_STREET_LAMP_ASSET_TYPE,
@@ -46,6 +49,7 @@ EXPECTED_COLLISION_COUNTS = {
     BAD_STREET_LAMP_GENERATOR_ID: 4,
     RICH_STREET_LAMP_GENERATOR_ID: 4,
     PARK_BENCH_GENERATOR_ID: 4,
+    PUBLIC_TRASH_CAN_GENERATOR_ID: 1,
 }
 
 
@@ -187,7 +191,7 @@ def _assert_manifest(result, config):
     assert manifest["instance_id"]
     assert "unreal_fbx_export" in manifest["capabilities"]
     assert manifest["asset_metadata"]["asset_family"] in {
-        "street_lamp", "park_bench"
+        "street_lamp", "park_bench", "public_trash_can"
     }
     assert manifest["blender_tool_version"] == BLENDER_TOOL_VERSION
     assert manifest["merged"] is config.merge_components
@@ -266,6 +270,11 @@ def _roundtrip(results, working_directory):
                 "dimensions_m": result.dimensions_m,
                 "material_names": list(result.material_names),
                 "collision_names": list(result.collision_names),
+                "open_top": bool(
+                    get_asset_registry()
+                    .get(result.generator_id)
+                    .manifest_metadata.get("open_top", False)
+                ),
             }
             for result in results
         ]
@@ -331,6 +340,9 @@ def run_unreal_export_tests(settings):
         BAD_STREET_LAMP_GENERATOR_ID: float(settings.bad_street_lamp.total_height),
         RICH_STREET_LAMP_GENERATOR_ID: float(settings.rich_street_lamp.total_height),
         PARK_BENCH_GENERATOR_ID: float(settings.park_bench.seat_height) + 0.40,
+        PUBLIC_TRASH_CAN_GENERATOR_ID: float(
+            settings.public_trash_can.total_height
+        ),
     }
 
     with tempfile.TemporaryDirectory(prefix="blendertool_unreal_export_") as temp_name:
@@ -579,5 +591,5 @@ def run_unreal_export_tests(settings):
             "batch_fbx": len(batch_results),
             "separate_components": len(separate_result.object_states),
             "roundtrip_assets": len(batch_results),
-            "operator_exports": 4,
+            "operator_exports": len(ALL_LAMP_GENERATOR_IDS),
         }

@@ -73,6 +73,47 @@ def _assert_closed_convex(obj):
         bm.free()
 
 
+def _triangle_contains_xy_origin(a, b, c, tolerance=1e-9):
+    """Return whether a non-degenerate projected triangle covers the XY origin."""
+    signed_area = (
+        (b.x - a.x) * (c.y - a.y)
+        - (b.y - a.y) * (c.x - a.x)
+    )
+    if abs(signed_area) <= tolerance:
+        return False
+    signs = (
+        (b.x - a.x) * -a.y - (b.y - a.y) * -a.x,
+        (c.x - b.x) * -b.y - (c.y - b.y) * -b.x,
+        (a.x - c.x) * -c.y - (a.y - c.y) * -c.x,
+    )
+    return not (
+        any(value < -tolerance for value in signs)
+        and any(value > tolerance for value in signs)
+    )
+
+
+def _assert_open_top(main, maximum_z):
+    """Reject an exported horizontal cap across the asset's top-center opening."""
+    vertices = main.data.vertices
+    planar_tolerance = max(float(main.dimensions.z) * 2e-4, 2e-4)
+    top_tolerance = max(float(main.dimensions.z) * 0.03, 0.01)
+    closing_polygons = []
+    for polygon in main.data.polygons:
+        coordinates = [vertices[index].co for index in polygon.vertices]
+        heights = [coordinate.z for coordinate in coordinates]
+        if min(heights) < maximum_z - top_tolerance:
+            continue
+        if max(heights) - min(heights) > planar_tolerance:
+            continue
+        first = coordinates[0]
+        if any(
+            _triangle_contains_xy_origin(first, coordinates[index], coordinates[index + 1])
+            for index in range(1, len(coordinates) - 1)
+        ):
+            closing_polygons.append(polygon.index)
+    assert not closing_polygons, (main.name, closing_polygons)
+
+
 def _run_case(case):
     _clean_blender_data()
     fbx_path = Path(case["fbx_path"])
@@ -99,6 +140,8 @@ def _run_case(case):
         expected = expected_dimensions[key]
         tolerance = max(2e-4, abs(expected) * 2e-4)
         _assert_close(actual, expected, tolerance)
+    if case.get("open_top", False):
+        _assert_open_top(main, maximum[2])
 
     actual_materials = tuple(
         material.name for material in main.data.materials if material is not None

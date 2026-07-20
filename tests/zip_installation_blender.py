@@ -80,7 +80,7 @@ def main():
     assert "BlenderTool" in discovered
     metadata_module = discovered["BlenderTool"]
     assert metadata_module.bl_info["name"] == "BlenderTool"
-    assert metadata_module.bl_info["version"] == (0, 12, 0)
+    assert metadata_module.bl_info["version"] == (0, 13, 0)
 
     installed_init = Path(metadata_module.__file__).resolve()
     isolated_scripts = Path(os.environ["BLENDER_USER_SCRIPTS"]).resolve()
@@ -99,7 +99,7 @@ def main():
     assert module is not None, errors
     assert not errors, errors
     assert Path(module.__file__).resolve() == installed_init
-    assert module.bl_info["version"] == (0, 12, 0)
+    assert module.bl_info["version"] == (0, 13, 0)
     assert addon_utils.check("BlenderTool") == (False, True)
 
     from BlenderTool.export.export_config import BLENDER_TOOL_VERSION
@@ -122,9 +122,9 @@ def main():
         BLENDERTOOL_PT_unreal_export,
     )
 
-    assert ADDON_VERSION == (0, 12, 0)
-    assert ADDON_VERSION_STRING == "0.12.0"
-    assert BLENDER_TOOL_VERSION == "0.12.0"
+    assert ADDON_VERSION == (0, 13, 0)
+    assert ADDON_VERSION_STRING == "0.13.0"
+    assert BLENDER_TOOL_VERSION == "0.13.0"
     assert hasattr(bpy.types.Scene, "blender_tool")
     assert get_asset_registry().ids() == BUILTIN_ASSET_IDS
     for registered_class in registered_classes:
@@ -150,6 +150,31 @@ def main():
     assert {child["blender_tool_component_role"] for child in root.children}.issuperset(
         {"SEAT_SLATS", "LEFT_SUPPORT", "RIGHT_SUPPORT"}
     )
+    remove_generated_objects()
+
+    settings.lamp_asset_type = "PUBLIC_TRASH_CAN"
+    settings.asset_variant = "flared_open_top"
+    assert bpy.ops.blendertool.generate_registered_asset(
+        asset_id="public_trash_can"
+    ) == {"FINISHED"}
+    installed_trash_can = get_generated_objects("public_trash_can")
+    assert installed_trash_can
+    root = next(obj for obj in installed_trash_can if obj.type == "EMPTY")
+    assert root["blender_tool_asset_variant"] == "flared_open_top"
+    component_roles = {
+        child["blender_tool_component_role"] for child in root.children
+    }
+    assert {
+        "BODY_SLATS",
+        "UPPER_FLARED_SLATS",
+        "TOP_RING",
+        "INNER_LINER",
+    }.issubset(component_roles)
+    assert {
+        child["blender_tool_material_role"]
+        for child in root.children
+        if child.type == "MESH"
+    } == {"PAINTED_METAL", "METAL_DECORATIVE", "METAL_PRIMARY"}
     remove_generated_objects()
 
     disable_result = addon_utils.disable(

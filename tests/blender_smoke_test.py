@@ -32,6 +32,9 @@ from BlenderTool.generators.rich_street_lamp_generator import (  # noqa: E402
 from BlenderTool.generators.park_bench_generator import (  # noqa: E402
     PARK_BENCH_GENERATOR_ID,
 )
+from BlenderTool.generators.public_trash_can_generator import (  # noqa: E402
+    PUBLIC_TRASH_CAN_GENERATOR_ID,
+)
 from BlenderTool.materials.material_assignment import (  # noqa: E402
     MATERIAL_ASSIGNMENT_COUNT_PROPERTY,
     MATERIAL_NAME_PROPERTY,
@@ -448,11 +451,15 @@ def _test_material_profiles_and_factory(settings):
         BAD_STREET_LAMP_GENERATOR_ID,
         RICH_STREET_LAMP_GENERATOR_ID,
         PARK_BENCH_GENERATOR_ID,
+        PUBLIC_TRASH_CAN_GENERATOR_ID,
     )
     classic_profile = get_material_profile(CLASSIC_STREET_LAMP_GENERATOR_ID)
     bad_profile = get_material_profile(BAD_STREET_LAMP_GENERATOR_ID)
     rich_profile = get_material_profile(RICH_STREET_LAMP_GENERATOR_ID)
     park_bench_profile = get_material_profile(PARK_BENCH_GENERATOR_ID)
+    public_trash_can_profile = get_material_profile(
+        PUBLIC_TRASH_CAN_GENERATOR_ID
+    )
     classic_primary_definition = classic_profile.definition_for("METAL_PRIMARY")
     bad_primary_definition = bad_profile.definition_for("METAL_PRIMARY")
     rich_primary_definition = rich_profile.definition_for("METAL_PRIMARY")
@@ -487,6 +494,9 @@ def _test_material_profiles_and_factory(settings):
     assert rich_profile.definition_for("GLASS").transmission_weight == 0.88
     assert set(park_bench_profile.definitions) == {
         "WOOD", "PAINTED_METAL", "FASTENER"
+    }
+    assert set(public_trash_can_profile.definitions) == {
+        "PAINTED_METAL", "METAL_DECORATIVE", "METAL_PRIMARY"
     }
 
     remove_generated_objects()
@@ -960,7 +970,7 @@ def _test_coexistence_and_custom_dimensions(settings):
 
 def main():
     _assert_no_legacy_identifiers()
-    assert BlenderTool.bl_info["version"] == (0, 12, 0)
+    assert BlenderTool.bl_info["version"] == (0, 13, 0)
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
 
@@ -973,6 +983,7 @@ def main():
             "BAD_STREET_LAMP",
             "RICH_STREET_LAMP",
             "PARK_BENCH",
+            "PUBLIC_TRASH_CAN",
         ]
         assert not hasattr(settings, "street_lamp")
 
@@ -1057,6 +1068,11 @@ def main():
         settings.asset_variant = "slatted_back"
         assert bpy.ops.blendertool.generate_registered_asset(
             asset_id=PARK_BENCH_GENERATOR_ID
+        ) == {"FINISHED"}
+        settings.lamp_asset_type = "PUBLIC_TRASH_CAN"
+        settings.asset_variant = "flared_open_top"
+        assert bpy.ops.blendertool.generate_registered_asset(
+            asset_id=PUBLIC_TRASH_CAN_GENERATOR_ID
         ) == {"FINISHED"}
         unreal_export_metrics = run_unreal_export_tests(settings)
 

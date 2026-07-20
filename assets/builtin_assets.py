@@ -42,6 +42,7 @@ from .model import (
     VariantDefinition,
 )
 from .park_bench import build_park_bench_definition
+from .public_trash_can import build_public_trash_can_definition
 
 
 _COMMON_CAPABILITIES = frozenset(
@@ -229,4 +230,5 @@ def build_builtin_asset_definitions():
             design_family="decorative_hanging",
         ),
         build_park_bench_definition(),
+        build_public_trash_can_definition(),
     )

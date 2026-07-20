@@ -130,6 +130,13 @@ def _cylinder_geometry(minimum, maximum, sides=8):
     return tuple(vertices), tuple(faces)
 
 
+def cylinder_geometry(minimum, maximum, sides=8):
+    """Public closed convex cylinder for locally registered strategies."""
+    if isinstance(sides, bool) or not isinstance(sides, int) or sides < 6:
+        raise ValueError("Collision cylinders need at least six integer sides.")
+    return _cylinder_geometry(minimum, maximum, sides=sides)
+
+
 def _create_collision_object(prepared, index, geometry, shape_label):
     name = f"UCX_{prepared.spec.asset_name}_{index:02d}"
     vertices, faces = geometry

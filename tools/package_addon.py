@@ -33,9 +33,11 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/ARCHITECTURE_ANALYSIS_0.11.md",
     "docs/ASSET_PIPELINE_ROADMAP.md",
     "docs/PARK_BENCH_TECHNICAL.md",
+    "docs/PUBLIC_TRASH_CAN_TECHNICAL.md",
     "docs/TESTING.md",
     "docs/RELEASE_NOTES_0.11.0.md",
     "docs/RELEASE_NOTES_0.12.0.md",
+    "docs/RELEASE_NOTES_0.13.0.md",
 )
 FIXED_ZIP_TIMESTAMP = (2020, 1, 1, 0, 0, 0)
 

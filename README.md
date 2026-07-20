@@ -1,12 +1,13 @@
 # BlenderTool
 
 BlenderTool ist ein modular erweiterbares Blender-Add-on für prozedurale
-3D-Assets. Version 0.12 ergänzt die Parkbankfamilie als ersten strukturell
-anderen Referenzgenerator des registrierungsbasierten Frameworks. Neben den
-drei unveränderten Straßenlaternen stehen `slatted_back` und `backless` mit
-Holz, lackiertem Metall, Befestigungen, rollenbasierter Collision sowie
-Komponenten- und Merge-Export bereit. LODs, externe Bildtexturen und eine
-direkte Unreal-Anbindung sind bewusst noch nicht enthalten.
+3D-Assets. Version 0.13 ergänzt `public_trash_can` als radialen, hohlen
+Architekturtest des registrierungsbasierten Frameworks. Neben drei
+unveränderten Straßenlaternen und beiden Parkbankvarianten steht nun eine
+offene, aufgeweitete Stadtmöbel-Mülltonne mit Lamellenkörper, Innenbehälter,
+rollenbasierter Collision sowie Komponenten- und Merge-Export bereit. LODs,
+externe Bildtexturen und eine direkte Unreal-Anbindung sind bewusst noch nicht
+enthalten.
 
 ## Voraussetzungen und Installation
 
@@ -21,7 +22,7 @@ python tools/package_addon.py
 ```
 
 Das Standardziel ist der zum Quellpaket benachbarte Ordner
-`D:/Programmierung/BlenderTool-dist/BlenderTool-0.12.0.zip`. Ein anderes Ziel
+`D:/Programmierung/BlenderTool-dist/BlenderTool-0.13.0.zip`. Ein anderes Ziel
 außerhalb des Add-on-Pakets kann mit `--output` angegeben werden. Das Skript
 verwendet eine feste Allowlist und schließt Tests, `.git`, Caches,
 Blender-Arbeitsdateien, frühere ZIPs und lokale Ausgaben aus. Im Archiv liegt
@@ -38,7 +39,7 @@ temporären Blender-Konfiguration geprüft werden:
 
 ```powershell
 python tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.12.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.13.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```
 
@@ -50,9 +51,10 @@ Installation sowie temporäres Benutzerprofil vollständig.
 
 1. Im 3D-Viewport mit `N` die Sidebar öffnen und **BlenderTool** wählen.
 2. Unter **Style Settings** ein Preset wählen oder Style-Werte anpassen.
-3. Unter **Asset Generator** eine Straßenlaterne oder **Park Bench** wählen.
-4. Bei der Parkbank `Slatted Back Bench` oder `Backless Bench` wählen, die
-   relevanten Maße einstellen und das Asset erzeugen.
+3. Unter **Asset Generator** eine Straßenlaterne, **Park Bench** oder
+   **Public Trash Can** wählen.
+4. Die Variante und relevanten Maße einstellen und das Asset erzeugen. Die
+   Mülltonne verwendet `Flared Open Top` als ausgearbeitete Defaultvariante.
 5. **Regenerate ...** ersetzt die ausgewählte oder einzige Instanz dieses
    Asset-Typs und lässt gleichartige sowie andere Instanzen unverändert.
 6. Unter **Material Tuning** kleine typabhängige Abweichungen einstellen und
@@ -64,7 +66,7 @@ Installation sowie temporäres Benutzerprofil vollständig.
 9. Unter **Unreal Export** einen existierenden Exportordner wählen, Optionen
    prüfen und den ausgewählten Typ oder alle registrierten Assets exportieren.
 
-Classic, Bad und Rich Street Lamp sowie beide Parkbankvarianten können
+Classic, Bad und Rich Street Lamp, beide Parkbankvarianten und die Mülltonne können
 gleichzeitig in derselben Szene existieren. Jeder Typ besitzt eine stabile
 Asset-ID, jede konkrete Instanz eine
 UUID. Bei mehreren Instanzen desselben Typs muss die gewünschte Instanz vor
@@ -93,6 +95,8 @@ Bestandsanalyse in
 [`docs/ARCHITECTURE_ANALYSIS_0.11.md`](docs/ARCHITECTURE_ANALYSIS_0.11.md).
 Die Parkbank ist in
 [`docs/PARK_BENCH_TECHNICAL.md`](docs/PARK_BENCH_TECHNICAL.md) dokumentiert;
+die radiale und hohle Mülltonnenkonstruktion in
+[`docs/PUBLIC_TRASH_CAN_TECHNICAL.md`](docs/PUBLIC_TRASH_CAN_TECHNICAL.md);
 alle reproduzierbaren Prüfkommandos stehen in
 [`docs/TESTING.md`](docs/TESTING.md).
 
@@ -137,6 +141,21 @@ Die Default-Slatted-Back-Geometrie besitzt nach Modifierauswertung 3.836
 Vertices in Grounded Stylized, 5.088 in More Realistic und 1.528 in More
 Simplified. Collision umfasst Sitz, die vereinfachten Bounds der integrierten
 Seitenrahmen, den optionalen Mittelträger und bei Slatted Back die Rückenlehne.
+
+## PublicTrashCanGenerator
+
+`public_trash_can` ist in **Street Furniture** registriert. Die Defaultvariante
+`flared_open_top` besitzt einen 0,60 m breiten Lamellenkörper, einen 0,68 m
+breiten oberen Ring, eine 0,48 m freie Einwurföffnung und eine Gesamthöhe von
+1,00 m. Der Pivot liegt mittig auf Bodenhöhe.
+
+Gerade Lamellen und geneigte obere Streben bilden jeweils nur eine semantische
+Meshkomponente. Annulare Ringe lassen die Öffnung frei; ein geschlossenes
+Gefäßmesh stellt Außenwand, korrekt ausgerichtete Innenwand, Boden und Linerrand
+bereit. `PAINTED_METAL`, `METAL_DECORATIVE` und `METAL_PRIMARY` werden als
+vorhandene Rollen profilisoliert wiederverwendet. Die evaluierten Defaultwerte
+liegen bei 1.728, 2.592 und 6.368 Vertices für Simplified, Grounded und
+Realistic. Eine geschlossene zwölfseitige UCX deckt den maximalen Umfang ab.
 
 ## ClassicStreetLampGenerator
 
@@ -366,7 +385,7 @@ Materialprofile:
 | Rich Primary | mattes Schwarzmetall (`0.018, 0.020, 0.024`), Metallic `0.78`, Roughness `0.48` | klares warm getöntes Glas | kräftiges warmes Licht |
 | Rich Decorative | minimal helleres Schwarzmetall (`0.030, 0.032, 0.037`), Metallic `0.82`, Roughness `0.42` | – | – |
 
-Jedes Profil definiert alle vier Rollen als unveränderliche Daten. Die Factory
+Jedes Profil definiert seine deklarierten Rollen als unveränderliche Daten. Die Factory
 erzeugt nur tatsächlich verwendete Materialien und nutzt stabile Namen wie
 `BT_MAT_ClassicStreetLamp_MetalPrimary`. Erneutes Generate oder Regenerate
 aktualisiert diese Materialien, statt `.001`-Duplikate anzulegen.
@@ -426,8 +445,9 @@ Basis und semantische Vorbereitung, nicht als Unreal-Materialimplementierung.
 ## Nichtdestruktiver Unreal-Export
 
 Der einklappbare Bereich **Unreal Export** exportiert ausschließlich verwaltete
-Registry-Einträge mit der Capability `unreal_fbx_export`. In 0.12 sind dies
-`classic_street_lamp`, `bad_street_lamp`, `rich_street_lamp` und `park_bench`. Fremde oder
+Registry-Einträge mit der Capability `unreal_fbx_export`. In 0.13 sind dies
+`classic_street_lamp`, `bad_street_lamp`, `rich_street_lamp`, `park_bench` und
+`public_trash_can`. Fremde oder
 manuell ausgewählte Blender-Objekte werden nicht berücksichtigt.
 
 ### Verwendung und empfohlene Optionen
@@ -437,7 +457,7 @@ manuell ausgewählte Blender-Objekte werden nicht berücksichtigt.
    Modifiers**, **Generate Simple Collision** und **Export JSON Manifest**
    aktiviert lassen.
 3. Mit **Export Selected Lamp Type** nur den im Lamp Generator gewählten Typ
-   exportieren oder mit **Export All Assets** alle vier Typen schreiben.
+   exportieren oder mit **Export All Assets** alle fünf Typen schreiben.
 4. **Overwrite Existing Files** nur aktivieren, wenn vorhandene FBX- und
    JSON-Dateien atomar ersetzt werden dürfen.
 
@@ -452,9 +472,15 @@ JSON-Datei direkt in den Exportordner. **Export All Lamp Types** erzeugt:
 ├── BadStreetLamp/
 │   ├── SM_BadStreetLamp.fbx
 │   └── SM_BadStreetLamp.json
-└── RichStreetLamp/
-    ├── SM_RichStreetLamp.fbx
-    └── SM_RichStreetLamp.json
+├── RichStreetLamp/
+│   ├── SM_RichStreetLamp.fbx
+│   └── SM_RichStreetLamp.json
+├── ParkBench/
+│   ├── SM_ParkBench.fbx
+│   └── SM_ParkBench.json
+└── PublicTrashCan/
+    ├── SM_PublicTrashCan.fbx
+    └── SM_PublicTrashCan.json
 ```
 
 ### Nichtdestruktive Vorbereitung
@@ -476,7 +502,7 @@ geschrieben:
 - Scale: `1, 1, 1`
 
 Der Pivot des zusammengeführten Hauptmeshes liegt damit am unteren Mittelpunkt
-der Laterne. Die konfigurierte Geometriehöhe bleibt erhalten.
+des Assets. Die konfigurierte Geometriehöhe bleibt erhalten.
 
 ### FBX-Achsen und Maßeinheiten
 
@@ -503,11 +529,13 @@ entspricht; der Import Scale bleibt `1.0`.
 ### Merge und Komponentenmodus
 
 Mit aktiviertem **Merge Components** werden alle sichtbaren Komponenten eines
-Lampentyps zu genau einem Static-Mesh-Objekt verbunden:
+Assettyps zu genau einem Static-Mesh-Objekt verbunden, darunter:
 
 - `SM_ClassicStreetLamp`
 - `SM_BadStreetLamp`
 - `SM_RichStreetLamp`
+- `SM_ParkBench`
+- `SM_PublicTrashCan`
 
 Material-Slots werden anhand der bestehenden Materialdatablocks dedupliziert,
 und die Materialindizes jeder Fläche werden übernommen. Bei deaktiviertem Merge
@@ -517,7 +545,7 @@ temporären Kopien angewendet werden.
 
 ### Simple Collision
 
-Collision ist in Version 0.12 weiterhin nur zusammen mit **Merge Components** vorgesehen.
+Collision ist in Version 0.13 weiterhin nur zusammen mit **Merge Components** vorgesehen.
 Die Option erzeugt wenige geschlossene, konvexe und materiallose Primitive:
 
 - Classic: Sockel, Pfahl und Lampenkopf
@@ -525,6 +553,8 @@ Die Option erzeugt wenige geschlossene, konvexe und materiallose Primitive:
 - Rich: Sockel, Pfahl, Arm und Laternengehäuse
 - Park Bench: Sitz, linker/rechter Träger, optionaler Mittelträger und bei
   Slatted Back die Rückenlehne
+- Public Trash Can: ein geschlossener facettierter Zylinder über den maximalen
+  Außendurchmesser
 
 Die Namen folgen der Unreal-Konvention, beispielsweise
 `UCX_SM_ClassicStreetLamp_00`. UCX-Objekte existieren ausschließlich während
@@ -571,7 +601,8 @@ Vorbereitung einer späteren Unreal-Integration.
   Merge- und Exportverträge.
 - `assets/registry.py`: validierende zentrale Registry.
 - `assets/builtin_assets.py`: Lampendefinitionen und zentraler Bootstrap;
-  `assets/park_bench.py`: lokale Parkbankdefinition.
+  `assets/park_bench.py` und `assets/public_trash_can.py`: lokale
+  Street-Furniture-Definitionen.
 - `assets/metadata.py` und `assets/naming.py`: Ownership, UUID-Migration und
   zentrale Namensregeln.
 - `generators/base_generator.py`: gemeinsamer Lifecycle für Generate,
@@ -586,10 +617,12 @@ Vorbereitung einer späteren Unreal-Integration.
   Style-Auflösung und semantische Materialrollen.
 - `generators/park_bench_generator.py`: zwei Varianten, explizite
   Komponentenrollen und lokale Collision-Strategie.
+- `generators/public_trash_can_generator.py`: radiale, hohle Geometrie,
+  wertbasierte Styles und lokale Zylinder-Collision.
 - `materials/material_roles.py`: stabile semantische Rollen und Custom
   Properties.
-- `materials/material_profiles.py`: unveränderliche Profile für Lampen und
-  Parkbank.
+- `materials/material_profiles.py`: unveränderliche Profile für Lampen,
+  Parkbank und Mülltonne.
 - `materials/material_factory.py`: gemeinsame Principled-BSDF-Erzeugung und
   Style-Übersetzung.
 - `materials/material_assignment.py`: generatorunabhängige Zuweisung anhand
@@ -618,12 +651,14 @@ Vorbereitung einer späteren Unreal-Integration.
   Instanzisolation, wiederholtes Regenerate/Delete und Cleanup.
 - `tests/park_bench_test.py`: beide Varianten und Styles, Budgets, Materialien,
   Lifecycle, Collision, Export und Manifest.
+- `tests/public_trash_can_test.py`: radiale Verteilung, Open Top, Liner,
+  Manifold/Normalen, Budgets, Lifecycle, Collision, Export und Manifest.
 - `tests/unreal_export_smoke.py`: Unverändertheits-, Merge-, Batch-, Fehler-
   und Dateitests.
 - `tests/fbx_roundtrip_test.py`: Reimport in eine eigenständige saubere
   Blender-Instanz.
 
-Die Headless-Tests prüfen Standardwerte, alle vier Assets und Presets,
+Die Headless-Tests prüfen Standardwerte, alle fünf Assets und Presets,
 Custom-Maße, Regenerate-Isolation, globale Löschung, Identitätstransformationen,
 gleichzeitige Koexistenz, Materialrollen aller Generatoren, Profiltrennung,
 Node-Aufbau, erlaubte prozedurale Struktur, Transparenz, Emission,
@@ -633,12 +668,13 @@ Z-Grenzen, offene Kanten, degenerierte Flächen, doppelte Vertices, Normalen und
 positives Volumen. Zusätzlich werden Einzel- und Batch-FBX, Komponentenmodus,
 Material-Slots, Modifier-Isolation, Root-relative Pivots, UCX-Konvexität,
 Überschreibschutz, Fehlerbereinigung, JSON-Manifeste und der FBX-Roundtrip aller
-vier Asset-Typen geprüft:
+fünf Asset-Typen geprüft:
 
 ```powershell
 blender --background --factory-startup --python tests/addon_installation_test.py
 blender --background --factory-startup --python tests/asset_framework_test.py
 blender --background --factory-startup --python tests/park_bench_test.py
+blender --background --factory-startup --python tests/public_trash_can_test.py
 blender --background --factory-startup --python tests/blender_smoke_test.py
 ```
 
@@ -660,7 +696,8 @@ vollständige Add-on über `addon_utils.enable()` beziehungsweise `disable()`.
   konvexen UCX-Primitiven.
 - Simple Collision wird nur bei aktiviertem Merge Components unterstützt.
 - Der Export verarbeitet ausschließlich registrierte Assets mit der Capability
-  `unreal_fbx_export`; in 0.12 sind dies drei Straßenlaternen und die Parkbank.
+  `unreal_fbx_export`; in 0.13 sind dies drei Straßenlaternen, die Parkbank und
+  die Mülltonne.
   Fremde
   Szenenobjekte werden nicht verarbeitet.
 - Der Komponentenmodus erzeugt mehrere Objekte in einer FBX-Datei; die genaue
