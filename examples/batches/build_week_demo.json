@@ -1,0 +1,97 @@
+{
+  "batch_id": "build_week_demo",
+  "defaults": {
+    "lod": {
+      "enabled": false
+    },
+    "preset": "GROUNDED_STYLIZED"
+  },
+  "export": {
+    "include_collision": true,
+    "overwrite_policy": "ERROR",
+    "representation": "MERGED"
+  },
+  "failure_policy": "atomic",
+  "instances": [
+    {
+      "asset_id": "classic_street_lamp",
+      "instance_id": "classic_lamp_main",
+      "parameters": {},
+      "transform": {
+        "location": [0.0, 0.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "classic_street_lamp",
+      "instance_id": "classic_lamp_side",
+      "parameters": {
+        "total_height": 5.2
+      },
+      "preset": "MORE_SIMPLIFIED",
+      "transform": {
+        "location": [4.0, 0.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 15.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "bad_street_lamp",
+      "instance_id": "bad_lamp_path",
+      "parameters": {},
+      "transform": {
+        "location": [6.5, 0.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 5.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "rich_street_lamp",
+      "instance_id": "rich_lamp_entry",
+      "parameters": {},
+      "transform": {
+        "location": [-4.0, 0.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, -10.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "park_bench",
+      "instance_id": "park_bench_lod",
+      "lod": {
+        "enabled": true,
+        "levels": [1],
+        "profile": "balanced"
+      },
+      "parameters": {
+        "armrests": true,
+        "fasteners": true
+      },
+      "transform": {
+        "location": [0.0, 3.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 90.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "slatted_back"
+    },
+    {
+      "asset_id": "public_trash_can",
+      "instance_id": "public_trash_can_main",
+      "parameters": {
+        "inner_liner": true
+      },
+      "transform": {
+        "location": [2.5, 3.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "flared_open_top"
+    }
+  ],
+  "schema_version": 1
+}

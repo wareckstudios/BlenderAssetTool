@@ -11,16 +11,19 @@ from ..generators.rich_street_lamp_generator import RichStreetLampGenerator
 from ..materials.material_roles import MaterialRole
 from ..properties.bad_street_lamp_properties import (
     BAD_STREET_LAMP_DIMENSION_SPECS,
+    BadStreetLampDimensions,
     BlenderToolBadStreetLampProperties,
     get_bad_street_lamp_dimensions,
 )
 from ..properties.classic_street_lamp_properties import (
     CLASSIC_STREET_LAMP_DIMENSION_SPECS,
+    ClassicStreetLampDimensions,
     BlenderToolClassicStreetLampProperties,
     get_classic_street_lamp_dimensions,
 )
 from ..properties.rich_street_lamp_properties import (
     RICH_STREET_LAMP_DIMENSION_SPECS,
+    RichStreetLampDimensions,
     BlenderToolRichStreetLampProperties,
     get_rich_street_lamp_dimensions,
 )
@@ -58,6 +61,7 @@ _COMMON_CAPABILITIES = frozenset(
         "simple_collision",
         "unreal_fbx_export",
         "json_manifest",
+        "batch_generation",
         "lod",
     }
 )
@@ -118,6 +122,7 @@ def _definition(
     folder_name,
     validator,
     design_family,
+    batch_snapshot_type,
 ):
     return AssetDefinition(
         asset_id=asset_id,
@@ -149,6 +154,9 @@ def _definition(
             "Identity component transforms below a single asset root",
         ),
         validator=validator,
+        batch_parameter_validator=lambda values, _variant: batch_snapshot_type(
+            **values
+        ),
         capabilities=_COMMON_CAPABILITIES,
         generator_version=ADDON_VERSION_STRING,
     )
@@ -180,6 +188,7 @@ def build_builtin_asset_definitions():
             folder_name="ClassicStreetLamp",
             validator=get_classic_street_lamp_dimensions,
             design_family="classic",
+            batch_snapshot_type=ClassicStreetLampDimensions,
         ),
         _definition(
             asset_id=BAD_STREET_LAMP_ID,
@@ -204,6 +213,7 @@ def build_builtin_asset_definitions():
             folder_name="BadStreetLamp",
             validator=get_bad_street_lamp_dimensions,
             design_family="utilitarian_curved",
+            batch_snapshot_type=BadStreetLampDimensions,
         ),
         _definition(
             asset_id=RICH_STREET_LAMP_ID,
@@ -229,6 +239,7 @@ def build_builtin_asset_definitions():
             folder_name="RichStreetLamp",
             validator=get_rich_street_lamp_dimensions,
             design_family="decorative_hanging",
+            batch_snapshot_type=RichStreetLampDimensions,
         ),
         build_park_bench_definition(),
         build_public_trash_can_definition(),

@@ -1,6 +1,6 @@
 """Pure-Python contracts for registered BlenderTool asset types."""
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 import re
 from types import MappingProxyType
 
@@ -46,6 +46,7 @@ class ParameterDefinition:
     ui_group: str = "dimensions"
     regenerate_relevant: bool = True
     visible_in_variants: tuple = ()
+    enum_items: tuple = ()
 
     def __post_init__(self):
         if not _ASSET_ID_PATTERN.fullmatch(self.name):
@@ -84,6 +85,16 @@ class ParameterDefinition:
                     f"identifier {identifier!r}."
                 )
         object.__setattr__(self, "visible_in_variants", normalized_variants)
+        normalized_enum_items = tuple(str(value) for value in self.enum_items)
+        if normalized_type == "ENUM" and not normalized_enum_items:
+            raise AssetDefinitionError(
+                f"Enum parameter '{self.name}' needs allowed identifiers."
+            )
+        if len(normalized_enum_items) != len(set(normalized_enum_items)):
+            raise AssetDefinitionError(
+                f"Parameter '{self.name}' has duplicate Enum identifiers."
+            )
+        object.__setattr__(self, "enum_items", normalized_enum_items)
 
     def is_visible_for_variant(self, variant_identifier):
         """Return whether the generic UI should show this parameter."""
@@ -202,6 +213,7 @@ class AssetDefinition:
     manifest_metadata: object = field(default_factory=dict)
     validation_rules: tuple = ()
     validator: object | None = None
+    batch_parameter_validator: object | None = None
     capabilities: frozenset = field(default_factory=frozenset)
     generator_version: str = ""
 
@@ -268,6 +280,12 @@ class AssetDefinition:
             raise AssetDefinitionError(
                 f"Asset '{self.asset_id}' validator must be callable."
             )
+        if self.batch_parameter_validator is not None and not callable(
+            self.batch_parameter_validator
+        ):
+            raise AssetDefinitionError(
+                f"Asset '{self.asset_id}' batch parameter validator must be callable."
+            )
         object.__setattr__(self, "variants", tuple(self.variants))
         object.__setattr__(
             self, "supported_style_presets", tuple(self.supported_style_presets)
@@ -296,6 +314,79 @@ class AssetDefinition:
 
     def supports(self, capability):
         return str(capability) in self.capabilities
+
+    def validate_batch_parameters(self, overrides, variant=None):
+        """Validate whitelisted overrides and return the complete canonical input."""
+        if not isinstance(overrides, dict):
+            raise TypeError("Batch parameters must be a JSON object.")
+        resolved_variant = variant or self.default_variant
+        self.variant(resolved_variant)
+        definitions = {parameter.name: parameter for parameter in self.parameters}
+        unknown = sorted(set(overrides) - set(definitions))
+        if unknown:
+            raise AssetDefinitionError(
+                f"Unknown batch parameters for '{self.asset_id}': {unknown}."
+            )
+
+        values = {name: parameter.default for name, parameter in definitions.items()}
+        for name, value in overrides.items():
+            parameter = definitions[name]
+            if not parameter.is_visible_for_variant(resolved_variant):
+                raise AssetDefinitionError(
+                    f"Parameter '{name}' is not available for variant "
+                    f"'{resolved_variant}'."
+                )
+            if parameter.data_type == "BOOLEAN":
+                valid_type = isinstance(value, bool)
+            elif parameter.data_type == "INTEGER":
+                valid_type = isinstance(value, int) and not isinstance(value, bool)
+            elif parameter.data_type == "FLOAT":
+                valid_type = (
+                    isinstance(value, (int, float)) and not isinstance(value, bool)
+                )
+                if valid_type:
+                    value = float(value)
+            elif parameter.data_type in {"ENUM", "STRING"}:
+                valid_type = isinstance(value, str)
+            else:
+                valid_type = False
+            if not valid_type:
+                raise TypeError(
+                    f"Batch parameter '{name}' must be {parameter.data_type}."
+                )
+            if parameter.data_type in {"INTEGER", "FLOAT"}:
+                import math
+
+                if not math.isfinite(float(value)):
+                    raise ValueError(f"Batch parameter '{name}' must be finite.")
+                if parameter.minimum is not None and value < parameter.minimum:
+                    raise ValueError(
+                        f"Batch parameter '{name}' must be at least "
+                        f"{parameter.minimum}."
+                    )
+                if parameter.maximum is not None and value > parameter.maximum:
+                    raise ValueError(
+                        f"Batch parameter '{name}' must be at most "
+                        f"{parameter.maximum}."
+                    )
+            if parameter.data_type == "ENUM" and value not in parameter.enum_items:
+                raise ValueError(
+                    f"Batch parameter '{name}' must be one of "
+                    f"{parameter.enum_items}."
+                )
+            values[name] = value
+
+        if self.batch_parameter_validator is not None:
+            snapshot = self.batch_parameter_validator(dict(values), resolved_variant)
+            if is_dataclass(snapshot):
+                values = asdict(snapshot)
+            elif isinstance(snapshot, dict):
+                values = dict(snapshot)
+            elif snapshot is not None:
+                raise AssetDefinitionError(
+                    f"Asset '{self.asset_id}' returned an invalid batch snapshot."
+                )
+        return values
 
     def create_generator(self, **kwargs):
         generator = self.generator_factory(**kwargs)

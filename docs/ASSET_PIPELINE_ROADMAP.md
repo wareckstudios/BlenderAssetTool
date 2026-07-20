@@ -1,6 +1,6 @@
 # Asset-Pipeline-Roadmap
 
-Stand: BlenderTool 0.14.0, Blender 4.5.1 LTS.
+Stand: BlenderTool 0.15.0, Blender 4.5.1 LTS.
 
 Der bereits erfolgreich durchgeführte manuelle Unreal-Importtest der drei
 Straßenlaternen bleibt abgeschlossen und ist keine offene Roadmap-Aufgabe.
@@ -268,7 +268,7 @@ Ergebnis
 Status
 : Abgeschlossen mit 0.14.0.
 
-## 6. Batch-Generierung, Validierung und Release-Ablauf vervollständigen
+## 6. Batch-Generierung, Validierung und Release-Ablauf vervollständigen — abgeschlossen
 
 Ziel
 : Viele definierte Instanzen reproduzierbar erzeugen, prüfen, exportieren und
@@ -303,6 +303,29 @@ Mögliche Risiken
 - Blender-Operator-Kontext, Speicherverbrauch und lange Transaktionen;
 - unklare Semantik bei teilweisem Batchfehler;
 - Dateinamenskollisionen zwischen Varianten und Instanzen.
+
+Ergebnis
+
+- Das versionierte Schema in `batch/validation.py` plant alle finalen Pfade und
+  validiert IDs, Registry, Capabilities, Varianten, Presets, kontrollierte
+  Parameter, Transforms, LOD, Collision und Overwrite ohne Szenenmutation.
+- `batch/service.py` verwendet die vorhandenen Generator-, Lifecycle-, LOD-,
+  Collision- und FBX-Verträge in einer temporären Szene. Blender-Daten und
+  Dateien werden bei Fehlern atomar zurückgerollt.
+- `ERROR` und backup-gesichertes `REPLACE`, deterministische FBX-/JSON-Ausgaben,
+  Batchmanifest, Laufzeitreport und stabile Exit Codes sind automatisiert
+  getestet.
+- Der Build-Week-Batch läuft headless mit mehreren Assetfamilien, Collision,
+  optionalem LOD und identischen technischen Ergebnissen unter ENGLISH/GERMAN.
+- `tools/build_release_candidate.py` prüft die vollständige Suite, zwei
+  byteidentische ZIPs und exakt eines davon in einem isolierten installierten
+  Add-on-Profil, einschließlich Batchservice.
+
+Status
+: Abgeschlossen mit 0.15.0. Die gemeinsame Asset-Pipeline von Registry und
+  Lifecycle über Material, Collision, LOD, Export, Lokalisierung, Batch und
+  lokalem Releaseaudit ist vollständig. Abschnitt 7 bleibt ein fortlaufender
+  Integrationsleitfaden für künftige Assets, kein offener Kernvertrag.
 
 ## 7. Fortlaufende Integration weiterer Assets
 

@@ -13,6 +13,7 @@ from ..properties.public_trash_can_properties import (
     DEFAULT_UPPER_OUTER_DIAMETER,
     FLARED_OPEN_TOP_VARIANT,
     PUBLIC_TRASH_CAN_PARAMETER_SPECS,
+    PublicTrashCanParameters,
     BlenderToolPublicTrashCanProperties,
     get_public_trash_can_parameters,
 )
@@ -43,6 +44,7 @@ PUBLIC_TRASH_CAN_CAPABILITIES = frozenset(
         "simple_collision",
         "unreal_fbx_export",
         "json_manifest",
+        "batch_generation",
         "lod",
     }
 )
@@ -142,6 +144,9 @@ def build_public_trash_can_definition():
             "Every visible component is closed manifold despite the open assembly",
         ),
         validator=get_public_trash_can_parameters,
+        batch_parameter_validator=lambda values, variant: PublicTrashCanParameters(
+            **values
+        ).validate_for_variant(variant),
         capabilities=PUBLIC_TRASH_CAN_CAPABILITIES,
         generator_version=ADDON_VERSION_STRING,
     )

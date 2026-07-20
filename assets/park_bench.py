@@ -11,6 +11,7 @@ from ..properties.park_bench_properties import (
     BACKLESS_VARIANT,
     BACKREST_HEIGHT,
     PARK_BENCH_PARAMETER_SPECS,
+    ParkBenchParameters,
     SLATTED_BACK_DEPTH,
     SLATTED_BACK_VARIANT,
     BlenderToolParkBenchProperties,
@@ -43,6 +44,7 @@ PARK_BENCH_CAPABILITIES = frozenset(
         "simple_collision",
         "unreal_fbx_export",
         "json_manifest",
+        "batch_generation",
         "lod",
     }
 )
@@ -147,6 +149,9 @@ def build_park_bench_definition():
             "All visible meshes carry explicit component and material roles",
         ),
         validator=get_park_bench_parameters,
+        batch_parameter_validator=lambda values, variant: ParkBenchParameters(
+            **values
+        ).validate_for_variant(variant),
         capabilities=PARK_BENCH_CAPABILITIES,
         generator_version=ADDON_VERSION_STRING,
     )

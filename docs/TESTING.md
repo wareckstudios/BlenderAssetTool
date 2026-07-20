@@ -1,4 +1,4 @@
-# BlenderTool 0.14 – Test- und Releaseablauf
+# BlenderTool 0.15 – Test- und Releaseablauf
 
 Alle Blender-Tests werden aus dem Repository-Root mit Blender 4.5.1 LTS
 ausgeführt. `--python-exit-code 1` macht Assertions und unbehandelte Fehler für
@@ -84,6 +84,43 @@ unerwartete Hilfsobjekte werden dabei geprüft. Für als `open_top` deklarierte
 Assets weist der Reimport zusätzlich eine versehentliche Deckelfläche über dem
 Öffnungsmittelpunkt zurück.
 
+## Batchvalidierung, Transaktion und Headless-CLI
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/batch_validation_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/batch_workflow_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
+  tests/batch_headless_test.py `
+  --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
+```
+
+Die Tests decken Format- und Feldfehler, Windows-sichere IDs, case-insensitive
+Kollisionen, Registry/Capability/Variante/Preset, Parameter-Whitelist, Typen,
+Grenzen und Querbedingungen, Transform und LOD ab. Vorvalidierung wird gegen
+Scene-, Collection-, Object-, Mesh-, Material-, Auswahl- und aktive
+Scene-Snapshots geprüft. Der Workflowtest prüft mehrere Assetfamilien,
+Collision, LOD-Trennung, FBX-Reimport, Rohbyte-/Manifestdeterminismus,
+ENGLISH/GERMAN-Identität, `REPLACE`, Laufzeitrollback und den Erhalt
+vorbestehender Daten. Der Prozesstest belegt `validate`, `run` und Exit Codes
+0, 2 und 3 ohne UI-Context.
+
+Der repräsentative Lauf lautet:
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tools/run_batch.py -- `
+  --spec examples/batches/build_week_demo.json `
+  --output D:/BlenderToolBatchOutput --mode run `
+  --report D:/BlenderToolBatchOutput/build_week_report.json
+```
+
 ## Deterministisches Paket und isolierte Installation
 
 ```powershell
@@ -92,12 +129,12 @@ Assets weist der Reimport zusätzlich eine versehentliche Deckelfläche über de
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/language_persistence_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```
 
@@ -112,3 +149,19 @@ Blender-Prozessen: Die erste Sitzung speichert `GERMAN` in den
 `AddonPreferences`, die zweite Sitzung bestätigt automatische Reaktivierung,
 deutsche Panel-/Property-Metadaten und den unmittelbaren Rückwechsel zu
 Englisch. Anschließend wird das vollständige Testprofil entfernt.
+
+## Vollständiger Releasekandidat
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
+  tools/build_release_candidate.py `
+  --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --output-dir D:/Programmierung/BlenderTool-dist
+```
+
+Dieser eine Befehl führt die statische Prüfung, alle oben dokumentierten
+Blender- und Batchtests, den Beispielbatch, doppelte Paketierung mit
+SHA-256-Vergleich, isolierte Installation samt installiertem Batch-Smoke-Test,
+Cleanup und Releasebericht aus. Nur das bereits isoliert getestete erste ZIP
+wird unverändert in das Zielverzeichnis kopiert. Details stehen in
+`docs/RELEASE_PROCESS.md`.

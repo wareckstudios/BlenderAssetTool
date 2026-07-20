@@ -3,7 +3,8 @@
 BlenderTool is a modular Blender add-on for procedural, export-ready 3D assets.
 It currently provides three street lamps, a park-bench family, a public trash
 can, shared style and material controls, a hybrid LOD system, simple Collision,
-non-destructive Unreal FBX export, and JSON manifests.
+non-destructive Unreal FBX export, JSON manifests, and atomic declarative batch
+generation for local CI and release-candidate builds.
 
 The add-on is developed and tested with **Blender 4.5.1 LTS** and has no
 external Python or network dependencies.
@@ -21,11 +22,10 @@ To build a deterministic test archive from the repository root:
 python tools/package_addon.py
 ```
 
-The default output for version 0.14.0 is
-`D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip`. This command only
-creates an installation artifact; the full public release workflow remains a
-separate roadmap task. An alternative path outside the source package can be
-provided with `--output`.
+The default output for version 0.15.0 is
+`D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip`. An alternative path
+outside the source package can be provided with `--output`. For a fully tested
+release candidate, use the release command below instead of packaging alone.
 
 ## Interface language
 
@@ -62,6 +62,47 @@ Multiple asset types and multiple independent instances can coexist in one
 scene. Every type has a stable asset ID, while every instance has a UUID. When
 several instances of one type exist, select the intended instance before using
 Regenerate, Delete, or LOD actions.
+
+## Atomic batch generation
+
+The versioned JSON batch service validates every instance before creating any
+Blender data or export files. A batch is always atomic: validation or runtime
+failure rolls back generated Blender datablocks and staged files, while an
+existing output remains untouched. `ERROR` rejects an existing batch directory;
+`REPLACE` commits a successful same-filesystem stage with backup restoration.
+
+The representative six-instance CI example is
+[`examples/batches/build_week_demo.json`](examples/batches/build_week_demo.json).
+Validate it without scene mutation or asset export:
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tools/run_batch.py -- `
+  --spec "examples/batches/build_week_demo.json" `
+  --output "D:/BlenderToolBatchOutput" `
+  --mode validate `
+  --report "D:/BlenderToolBatchOutput/validation_report.json"
+```
+
+Change `--mode validate` to `--mode run` for generation, Collision, optional
+LOD, deterministic FBX export, per-instance JSON, `batch_manifest.json`, and
+`batch_report.json`. Exit codes are `0` success, `2` invalid input, `3`
+transaction/runtime failure, and `4` unexpected internal failure. See
+[`docs/BATCH_GENERATION.md`](docs/BATCH_GENERATION.md) for the complete schema.
+
+Build and audit the local release candidate with one command:
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
+  tools/build_release_candidate.py `
+  --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --output-dir "D:/Programmierung/BlenderTool-dist"
+```
+
+On success the tested archive is
+`D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip`; the same directory
+contains `release_report.json` and `release_report.md`.
 
 ## Included assets
 
@@ -177,7 +218,7 @@ To audit an exact temporary installation ZIP:
 
 ```powershell
 python tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```
 
@@ -185,7 +226,6 @@ See [docs/TESTING.md](docs/TESTING.md) for every test command and its scope.
 
 ## Scope
 
-Batch generation and the complete machine-readable public release flow remain
-the next roadmap task. This version does not add new asset types, geometry,
-LOD levels, Nanite, Unreal HLOD, streaming, global Blender-language changes, or
-release automation.
+This version does not add distributed execution, cloud storage, new asset
+types, geometry, LOD levels, Nanite, Unreal HLOD, streaming, global
+Blender-language changes, automatic Unreal import, or external publishing.

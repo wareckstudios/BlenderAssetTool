@@ -74,6 +74,15 @@ def _assert_registry_contract():
         assert registry.variants(definition.asset_id) == definition.variants
         assert registry.supports(definition.asset_id, "generate")
         assert registry.supports(definition.asset_id, "unreal_fbx_export")
+        assert registry.supports(definition.asset_id, "batch_generation")
+        assert registry.supports(definition.asset_id, "lod")
+        assert definition.batch_parameter_validator is not None
+        batch_parameters = definition.validate_batch_parameters(
+            {}, definition.default_variant
+        )
+        assert set(batch_parameters) == {
+            parameter.name for parameter in definition.parameters
+        }
 
     isolated = AssetRegistry()
     isolated.register(registry.all()[0])
@@ -107,7 +116,7 @@ def _assert_hierarchy_metadata(definition, root):
     assert root[ASSET_VARIANT_PROPERTY] == definition.default_variant
     assert root[COMPONENT_ROLE_PROPERTY] == "ROOT"
     assert root[EXPORT_ROLE_PROPERTY] == EXPORT_ROLE_NONE
-    assert root[GENERATOR_VERSION_PROPERTY] == "0.14.0"
+    assert root[GENERATOR_VERSION_PROPERTY] == "0.15.0"
     assert not root[TEMPORARY_PROPERTY]
     assert root.children
     component_roles = set()
@@ -115,7 +124,7 @@ def _assert_hierarchy_metadata(definition, root):
         assert child[ASSET_ID_PROPERTY] == definition.asset_id
         assert child[ASSET_VARIANT_PROPERTY] == definition.default_variant
         assert child[INSTANCE_ID_PROPERTY] == instance_id
-        assert child[GENERATOR_VERSION_PROPERTY] == "0.14.0"
+        assert child[GENERATOR_VERSION_PROPERTY] == "0.15.0"
         assert child[COMPONENT_ROLE_PROPERTY]
         component_roles.add(child[COMPONENT_ROLE_PROPERTY])
         if child.type == "MESH":

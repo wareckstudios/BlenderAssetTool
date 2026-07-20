@@ -18,6 +18,7 @@ SOURCE_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_DIRECTORY = "BlenderTool"
 RUNTIME_DIRECTORIES = (
     "assets",
+    "batch",
     "export",
     "generators",
     "lod",
@@ -41,6 +42,12 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/RELEASE_NOTES_0.12.0.md",
     "docs/RELEASE_NOTES_0.13.0.md",
     "docs/RELEASE_NOTES_0.14.0.md",
+    "docs/RELEASE_NOTES_0.15.0.md",
+    "docs/BATCH_GENERATION.md",
+    "docs/RELEASE_PROCESS.md",
+)
+RUNTIME_EXAMPLE_FILES = (
+    "examples/batches/build_week_demo.json",
 )
 FIXED_ZIP_TIMESTAMP = (2020, 1, 1, 0, 0, 0)
 
@@ -96,6 +103,12 @@ def runtime_source_files(source_root=SOURCE_ROOT):
         path = root / relative_name
         if not path.is_file():
             raise PackageValidationError(f"Erforderliche Dokumentation fehlt: {path}")
+        files.append(path)
+
+    for relative_name in RUNTIME_EXAMPLE_FILES:
+        path = root / relative_name
+        if not path.is_file():
+            raise PackageValidationError(f"Erforderliches Beispiel fehlt: {path}")
         files.append(path)
 
     for directory_name in RUNTIME_DIRECTORIES:

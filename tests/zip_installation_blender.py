@@ -82,7 +82,7 @@ def main():
     assert "BlenderTool" in discovered
     metadata_module = discovered["BlenderTool"]
     assert metadata_module.bl_info["name"] == "BlenderTool"
-    assert metadata_module.bl_info["version"] == (0, 14, 0)
+    assert metadata_module.bl_info["version"] == (0, 15, 0)
 
     installed_init = Path(metadata_module.__file__).resolve()
     isolated_scripts = Path(os.environ["BLENDER_USER_SCRIPTS"]).resolve()
@@ -101,7 +101,7 @@ def main():
     assert module is not None, errors
     assert not errors, errors
     assert Path(module.__file__).resolve() == installed_init
-    assert module.bl_info["version"] == (0, 14, 0)
+    assert module.bl_info["version"] == (0, 15, 0)
     assert addon_utils.check("BlenderTool") == (False, True)
 
     from BlenderTool.export.export_config import BLENDER_TOOL_VERSION
@@ -130,9 +130,9 @@ def main():
         BLENDERTOOL_AddonPreferences,
     )
 
-    assert ADDON_VERSION == (0, 14, 0)
-    assert ADDON_VERSION_STRING == "0.14.0"
-    assert BLENDER_TOOL_VERSION == "0.14.0"
+    assert ADDON_VERSION == (0, 15, 0)
+    assert ADDON_VERSION_STRING == "0.15.0"
+    assert BLENDER_TOOL_VERSION == "0.15.0"
     assert hasattr(bpy.types.Scene, "blender_tool")
     assert BLENDERTOOL_AddonPreferences.bl_rna.properties["language"].default == "ENGLISH"
     assert get_asset_registry().ids() == BUILTIN_ASSET_IDS
@@ -140,6 +140,56 @@ def main():
         assert registered_class.is_registered, registered_class.__name__
     for identifier in REQUIRED_OPERATOR_IDS:
         _assert_operator_registered(identifier)
+
+    from BlenderTool.batch.service import run_batch
+    import BlenderTool.batch.service as installed_batch_service
+    from BlenderTool.utils.collection_utils import get_generated_objects
+
+    assert Path(installed_batch_service.__file__).resolve().is_relative_to(
+        installed_init.parent
+    )
+    batch_output = Path(os.environ["BLENDERTOOL_ZIP_TEST_ROOT"]) / "installed_batch"
+    batch_document = {
+        "schema_version": 1,
+        "batch_id": "installed_zip_smoke",
+        "failure_policy": "atomic",
+        "export": {
+            "representation": "MERGED",
+            "include_collision": True,
+            "overwrite_policy": "ERROR",
+        },
+        "instances": [
+            {
+                "instance_id": "installed_classic",
+                "asset_id": "classic_street_lamp",
+                "parameters": {},
+                "transform": {
+                    "location": [0.0, 0.0, 0.0],
+                    "rotation_degrees": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                },
+            },
+            {
+                "instance_id": "installed_bench_lod",
+                "asset_id": "park_bench",
+                "variant": "slatted_back",
+                "parameters": {},
+                "transform": {
+                    "location": [2.0, 0.0, 0.0],
+                    "rotation_degrees": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                },
+                "lod": {"enabled": True, "levels": [1]},
+            },
+        ],
+    }
+    batch_result = run_batch(batch_document, batch_output)
+    assert batch_result.exit_code == 0, batch_result.report
+    assert (
+        batch_output / "installed_zip_smoke" / "batch_manifest.json"
+    ).is_file()
+    assert len(list(batch_result.final_directory.rglob("*.fbx"))) == 3
+    assert not get_generated_objects()
 
     settings = bpy.context.scene.blender_tool
     settings.lamp_asset_type = "PARK_BENCH"
@@ -222,6 +272,7 @@ def main():
     print("ZIP_ADDON_DISCOVERY_OK")
     print("ZIP_ADDON_ENABLE_OK")
     print("ZIP_ADDON_OPERATORS_OK", len(REQUIRED_OPERATOR_IDS))
+    print("ZIP_INSTALLED_BATCH_OK")
     print("ZIP_ADDON_DISABLE_OK")
     print("ZIP_ADDON_REMOVE_OK")
     print("BLENDERTOOL_ZIP_BLENDER_TEST_OK")

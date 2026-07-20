@@ -643,6 +643,37 @@ Asset-ID-Verzweigung in UI, Lifecycle, Materialsystem, Export oder Manifest.
 - [ ] Add-on-Enable/Disable-Test besteht
 - [ ] Release-ZIP-Audit besteht
 - [ ] isolierter ZIP-Installationstest besteht
+- [ ] `batch_generation` nur bei kontrolliertem Parametervertrag angegeben
+- [ ] Batch-Vorvalidierung, Generierung, Export und Cleanup automatisiert getestet
+- [ ] `lod` nur bei bestandenem nativen oder generischen LOD-Vertrag angegeben
+- [ ] installierter ZIP-Batch-Smoke-Test deckt die neue Capability ab
+
+## Batch- und Capability-Vertrag
+
+`batch_generation` ist optional und darf erst nach einem realen Test in
+`AssetDefinition.capabilities` stehen. Jede Batch-Definition benötigt:
+
+- eine vollständige `parameters`-Whitelist mit Datentyp, Default, Grenzen,
+  Enum-Identifiern und Varianten-Sichtbarkeit;
+- einen reinen `batch_parameter_validator`, der den vollständigen Snapshot mit
+  denselben asset-spezifischen Querbedingungen wie die Blender-PropertyGroup
+  validiert;
+- einen Generator, der in einer kontrollierten Headless-Szene ohne Auswahl,
+  Viewport oder Editor-Context erzeugt und vollständig bereinigt werden kann;
+- getesteten Merge-/Komponentenexport und, falls angegeben, die registrierte
+  Collision-Strategie;
+- Batchtests für gültige Overrides, unbekannte Namen, falsche Typen, Grenzen,
+  Varianten, Laufzeitrollback, eindeutige Ausgaben und installierte ZIP-Nutzung.
+
+Batchcode darf nur Namen aus der validierten Definition auf die zugehörige
+PropertyGroup anwenden. Ungeprüftes JSON-`setattr`, frei programmierbare
+Parameter und asset-spezifische Parallelpipelines sind unzulässig.
+
+`lod` bleibt ebenfalls optional. Es setzt erfolgreichen nativen oder
+generischen LOD1-Test, stabile Rollen, Pivot/Bounds, Materialslots,
+Collision-Trennung und Batchexport voraus. Eine Capability ohne
+Implementierungs- und Testnachweis wird nicht registriert. Der vollständige
+Batchvertrag steht in `docs/BATCH_GENERATION.md`.
 
 ## Verbindliche Testbefehle
 
@@ -684,6 +715,6 @@ isoliert installieren:
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```

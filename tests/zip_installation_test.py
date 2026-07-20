@@ -1,7 +1,7 @@
 """Launch Blender with isolated user paths and test an exact release ZIP.
 
 Example:
-    python tests/zip_installation_test.py --zip D:/dist/BlenderTool-0.14.0.zip
+    python tests/zip_installation_test.py --zip D:/dist/BlenderTool-0.15.0.zip
 """
 
 import argparse
@@ -107,6 +107,7 @@ def run_zip_installation_test(zip_path, blender_executable):
             "ZIP_ADDON_DISCOVERY_OK",
             "ZIP_ADDON_ENABLE_OK",
             "ZIP_ADDON_OPERATORS_OK",
+            "ZIP_INSTALLED_BATCH_OK",
             "ZIP_ADDON_DISABLE_OK",
             "ZIP_ADDON_REMOVE_OK",
             "BLENDERTOOL_ZIP_BLENDER_TEST_OK",
