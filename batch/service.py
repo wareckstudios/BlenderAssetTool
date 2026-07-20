@@ -247,6 +247,19 @@ def _execute_instance(context, transaction, file_transaction, plan, instance):
             for path in exported_files
         ]
         asset_contract = definition.build_manifest_data(instance.parameters)
+        if asset_contract:
+            asset_contract = dict(asset_contract)
+            asset_contract.update(
+                {
+                    "asset_instance": {
+                        "instance_id": instance.instance_id,
+                        "variant": instance.variant,
+                    },
+                    "tool_version": ADDON_VERSION_STRING,
+                    "export_mode": "BATCH",
+                    "export_representation": plan.export.representation,
+                }
+            )
         instance_manifest = {
             "instance_manifest_schema_version": 1,
             "instance_id": instance.instance_id,

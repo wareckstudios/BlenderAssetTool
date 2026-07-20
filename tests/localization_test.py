@@ -272,6 +272,7 @@ def _test_live_switch_and_data_independence():
                 "PUBLIC_TRASH_CAN",
                 "ROAD_STRAIGHT",
                 "ROAD_CURVE",
+                "ROAD_INTERSECTION",
             ]
             variant_items = _registered_asset_variant_items(settings, bpy.context)
             assert variant_items[0][1] == "Bank mit Lattenlehne"

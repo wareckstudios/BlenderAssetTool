@@ -39,6 +39,7 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/PUBLIC_TRASH_CAN_TECHNICAL.md",
     "docs/ROAD_SYSTEM_PHASE1_IMPLEMENTATION_PLAN.md",
     "docs/ROAD_SYSTEM_PHASE2_IMPLEMENTATION_PLAN.md",
+    "docs/ROAD_SYSTEM_PHASE3A_IMPLEMENTATION_PLAN.md",
     "docs/ROAD_SYSTEM_TECHNICAL.md",
     "docs/LOD_SYSTEM.md",
     "docs/TESTING.md",
@@ -49,6 +50,7 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/RELEASE_NOTES_0.15.0.md",
     "docs/RELEASE_NOTES_ROAD_SYSTEM_PHASE1.md",
     "docs/RELEASE_NOTES_ROAD_SYSTEM_PHASE2.md",
+    "docs/RELEASE_NOTES_ROAD_SYSTEM_PHASE3.md",
     "docs/BATCH_GENERATION.md",
     "docs/RELEASE_PROCESS.md",
 )
@@ -56,6 +58,7 @@ RUNTIME_EXAMPLE_FILES = (
     "examples/batches/build_week_demo.json",
     "examples/batches/road_straight_phase1.json",
     "examples/batches/road_curve_phase2.json",
+    "examples/batches/road_intersection_phase3a.json",
 )
 FIXED_ZIP_TIMESTAMP = (2020, 1, 1, 0, 0, 0)
 
@@ -239,6 +242,29 @@ def audit_archive(archive_path, source_root=SOURCE_ROOT):
                 raise PackageValidationError(f"Verbotenes Cache-/Git-Artefakt: {name}")
             if lowered_name.endswith((".pyc", ".zip", ".blend", ".blend1", ".blend@")):
                 raise PackageValidationError(f"Verbotenes Entwicklungsartefakt: {name}")
+
+        local_roots = (Path(source_root).resolve(), Path.home().resolve())
+        forbidden_path_tokens = {
+            variant.lower()
+            for root in local_roots
+            for variant in (
+                str(root),
+                root.as_posix(),
+                str(root).replace("\\", "\\\\"),
+            )
+        }
+        for name in names:
+            if PurePosixPath(name).suffix.lower() not in {".py", ".md", ".json"}:
+                continue
+            text = archive.read(name).decode("utf-8", errors="replace").lower()
+            leaked = next(
+                (token for token in forbidden_path_tokens if token and token in text),
+                None,
+            )
+            if leaked is not None:
+                raise PackageValidationError(
+                    f"Lokaler absoluter Pfad in Paketdatei {name}: {leaked}"
+                )
 
         archived_init = archive.read(f"{PACKAGE_DIRECTORY}/__init__.py").decode("utf-8")
         archived_info = _bl_info_from_source(archived_init)

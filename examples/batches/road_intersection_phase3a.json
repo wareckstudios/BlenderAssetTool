@@ -1,0 +1,88 @@
+{
+  "batch_id": "road_intersection_phase3a",
+  "defaults": {
+    "lod": {
+      "enabled": false
+    },
+    "preset": "GROUNDED_STYLIZED"
+  },
+  "export": {
+    "include_collision": true,
+    "overwrite_policy": "ERROR",
+    "representation": "MERGED"
+  },
+  "failure_policy": "atomic",
+  "instances": [
+    {
+      "asset_id": "road_intersection",
+      "instance_id": "intersection_full_center",
+      "lod": {
+        "enabled": true,
+        "levels": [1, 2, 3],
+        "profile": "balanced"
+      },
+      "parameters": {
+        "curbs": true,
+        "marking_phase_m": 0.0,
+        "road_markings": true,
+        "sidewalks": true
+      },
+      "transform": {
+        "location": [0.0, 0.0, 0.0],
+        "rotation_degrees": [0.0, 0.0, 0.0],
+        "scale": [1.0, 1.0, 1.0]
+      },
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "intersection_full_north",
+      "parameters": {"curbs": true, "length": 12.0, "marking_phase_m": 0.0, "road_markings": true, "sidewalks": true},
+      "transform": {"location": [0.0, 12.0, 0.0], "rotation_degrees": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0]},
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "intersection_full_east",
+      "parameters": {"curbs": true, "length": 12.0, "marking_phase_m": 0.0, "road_markings": true, "sidewalks": true},
+      "transform": {"location": [12.0, 0.0, 0.0], "rotation_degrees": [0.0, 0.0, -90.0], "scale": [1.0, 1.0, 1.0]},
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "intersection_full_south",
+      "parameters": {"curbs": true, "length": 12.0, "marking_phase_m": 0.0, "road_markings": true, "sidewalks": true},
+      "transform": {"location": [0.0, -12.0, 0.0], "rotation_degrees": [0.0, 0.0, 180.0], "scale": [1.0, 1.0, 1.0]},
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "intersection_full_west",
+      "parameters": {"curbs": true, "length": 12.0, "marking_phase_m": 0.0, "road_markings": true, "sidewalks": true},
+      "transform": {"location": [-12.0, 0.0, 0.0], "rotation_degrees": [0.0, 0.0, 90.0], "scale": [1.0, 1.0, 1.0]},
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_intersection",
+      "instance_id": "intersection_bare_center",
+      "parameters": {"curbs": false, "marking_phase_m": 0.0, "road_markings": false, "sidewalks": false},
+      "transform": {"location": [50.0, 0.0, 0.0], "rotation_degrees": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0]},
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "intersection_bare_north",
+      "parameters": {"curbs": false, "length": 12.0, "marking_phase_m": 0.0, "road_markings": false, "sidewalks": false},
+      "transform": {"location": [50.0, 12.0, 0.0], "rotation_degrees": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0]},
+      "variant": "default"
+    },
+    {
+      "asset_id": "road_straight",
+      "instance_id": "intersection_bare_east",
+      "parameters": {"curbs": false, "length": 12.0, "marking_phase_m": 0.0, "road_markings": false, "sidewalks": false},
+      "transform": {"location": [62.0, 0.0, 0.0], "rotation_degrees": [0.0, 0.0, -90.0], "scale": [1.0, 1.0, 1.0]},
+      "variant": "default"
+    }
+  ],
+  "schema_version": 1
+}

@@ -42,6 +42,9 @@ from BlenderTool.generators.road_straight_generator import (
 from BlenderTool.generators.road_curve_generator import (
     ROAD_CURVE_GENERATOR_ID,
 )
+from BlenderTool.generators.road_intersection_generator import (
+    ROAD_INTERSECTION_GENERATOR_ID,
+)
 from BlenderTool.roads.contract import ROAD_CONTRACT
 from BlenderTool.assets.registry import get_asset_registry
 from BlenderTool.properties.tool_properties import (
@@ -59,6 +62,7 @@ EXPECTED_COLLISION_COUNTS = {
     PUBLIC_TRASH_CAN_GENERATOR_ID: 1,
     ROAD_STRAIGHT_GENERATOR_ID: 3,
     ROAD_CURVE_GENERATOR_ID: 18,
+    ROAD_INTERSECTION_GENERATOR_ID: 21,
 }
 
 
@@ -251,6 +255,7 @@ def _assert_merged_result(result, config, raw_vertex_count):
     if result.generator_id in {
         ROAD_STRAIGHT_GENERATOR_ID,
         ROAD_CURVE_GENERATOR_ID,
+        ROAD_INTERSECTION_GENERATOR_ID,
     }:
         # Closed neighboring road prisms intentionally share boundary vertices;
         # the merge preparation may weld them instead of increasing the count.
@@ -364,6 +369,9 @@ def run_unreal_export_tests(settings):
             ROAD_CONTRACT.roadway_height_m + ROAD_CONTRACT.sidewalk_height_m
         ),
         ROAD_CURVE_GENERATOR_ID: (
+            ROAD_CONTRACT.roadway_height_m + ROAD_CONTRACT.sidewalk_height_m
+        ),
+        ROAD_INTERSECTION_GENERATOR_ID: (
             ROAD_CONTRACT.roadway_height_m + ROAD_CONTRACT.sidewalk_height_m
         ),
     }

@@ -8,6 +8,7 @@ from .park_bench_generator import ParkBenchGenerator
 from .public_trash_can_generator import PublicTrashCanGenerator
 from .road_straight_generator import RoadStraightGenerator
 from .road_curve_generator import RoadCurveGenerator
+from .road_intersection_generator import RoadIntersectionGenerator
 
 
 __all__ = (
@@ -18,5 +19,6 @@ __all__ = (
     "ParkBenchGenerator",
     "PublicTrashCanGenerator",
     "RoadCurveGenerator",
+    "RoadIntersectionGenerator",
     "RoadStraightGenerator",
 )

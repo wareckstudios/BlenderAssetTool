@@ -14,6 +14,8 @@ SIDEWALK_LEFT_ROLE = "SIDEWALK_LEFT"
 SIDEWALK_RIGHT_ROLE = "SIDEWALK_RIGHT"
 CURB_LEFT_ROLE = "CURB_LEFT"
 CURB_RIGHT_ROLE = "CURB_RIGHT"
+SIDEWALKS_ROLE = "SIDEWALKS"
+CURBS_ROLE = "CURBS"
 ROAD_MARKINGS_ROLE = "ROAD_MARKINGS"
 
 ASPHALT_MATERIAL_ROLE = "ASPHALT"
@@ -44,6 +46,15 @@ class RoadContract:
     curve_centerline_radius_m: float = 16.0
     curve_lod_segments: tuple = (32, 20, 12, 6)
     curve_collision_segments: int = 6
+    intersection_connector_distance_m: float = 12.0
+    intersection_arm_angle_degrees: float = 90.0
+    intersection_symmetry_order: int = 4
+    intersection_corner_radius_m: float = 2.0
+    intersection_marking_exclusion_half_extent_m: float = 3.5
+    intersection_minimum_marking_fragment_m: float = 1.5
+    intersection_corner_lod_segments: tuple = (12, 8, 4, 1)
+    intersection_road_lod_arm_segments: tuple = (6, 4, 2, 1)
+    intersection_collision_max_bodies: int = 21
     minimum_length_m: float = 8.0
     maximum_length_m: float = 100.0
     local_forward_axis: str = "+Y"
@@ -84,6 +95,36 @@ class RoadContract:
         )
         if self.curve_centerline_radius_m <= widest_half_width:
             raise ValueError("Curve radius must keep the widest inner profile positive.")
+        if self.intersection_connector_distance_m % self.module_grid_m != 0.0:
+            raise ValueError("Intersection connectors must lie on the module grid.")
+        if self.intersection_arm_angle_degrees != 90.0:
+            raise ValueError("The V1 intersection requires exact orthogonal arms.")
+        if self.intersection_symmetry_order != 4:
+            raise ValueError("The V1 intersection requires fourfold symmetry.")
+        if self.intersection_connector_distance_m <= (
+            self.roadway_width_m * 0.5 + self.intersection_corner_radius_m
+        ):
+            raise ValueError("Intersection connectors need a positive linear approach.")
+        if self.intersection_marking_exclusion_half_extent_m < self.roadway_width_m * 0.5:
+            raise ValueError("Intersection markings must clear the crossing roadway.")
+        if not (
+            0.0 < self.intersection_minimum_marking_fragment_m
+            <= self.marking_dash_length_m
+        ):
+            raise ValueError("Intersection marking fragments need a valid minimum.")
+        widest_side_profile = self.curb_width_m + self.sidewalk_width_m
+        if self.intersection_corner_radius_m <= widest_side_profile:
+            raise ValueError("Intersection radius must keep its outer corner positive.")
+        for label, values in (
+            ("intersection corner", self.intersection_corner_lod_segments),
+            ("intersection roadway", self.intersection_road_lod_arm_segments),
+        ):
+            if len(values) != 4 or any(
+                not isinstance(value, int) or value < 1 for value in values
+            ):
+                raise ValueError(f"{label.title()} LODs need four positive counts.")
+            if tuple(sorted(values, reverse=True)) != values:
+                raise ValueError(f"{label.title()} LOD counts must not increase.")
 
     def measurements(self):
         return {
@@ -117,6 +158,13 @@ class RoadContract:
     @property
     def curve_center_m(self):
         return (self.curve_centerline_radius_m, 0.0, 0.0)
+
+    @property
+    def intersection_marking_path_length_m(self):
+        return (
+            self.intersection_connector_distance_m
+            - self.intersection_marking_exclusion_half_extent_m
+        )
 
     def tolerances(self):
         return {
@@ -281,6 +329,23 @@ def advance_marking_phase(start_phase_m, path_length_m):
     return normalize_marking_phase(normalize_marking_phase(start_phase_m) + length)
 
 
+def reverse_marking_phase(phase_m):
+    """Map a marking phase across a connector with reversed path direction.
+
+    ``marking_intervals`` advances phase along the local positive path axis. At
+    a connector whose attached module advances in the opposite world-space
+    direction, the phase must be reflected around the dash pattern rather than
+    copied verbatim. The mapping preserves every dash/gap boundary and is an
+    involution.
+    """
+    phase = normalize_marking_phase(phase_m)
+    reflection_origin = (
+        2.0 * ROAD_CONTRACT.marking_end_inset_m
+        + ROAD_CONTRACT.marking_dash_length_m
+    )
+    return normalize_marking_phase(reflection_origin - phase)
+
+
 def connection_records(length, options):
     """Return the deterministic start/end connector pair for a straight module."""
     resolved_length = quantize_length(length)
@@ -324,6 +389,29 @@ def curve_connection_records(options):
             options.identifier,
             options.connection_width_m,
         ),
+    )
+
+
+def intersection_connection_records(options):
+    """Return the exact clockwise connector contract of the four-way crossing."""
+    if not isinstance(options, RoadProfileOptions):
+        raise TypeError("options must be RoadProfileOptions.")
+    distance = ROAD_CONTRACT.intersection_connector_distance_m
+    records = (
+        ("NORTH", (0.0, distance, 0.0), (0.0, 1.0, 0.0)),
+        ("EAST", (distance, 0.0, 0.0), (1.0, 0.0, 0.0)),
+        ("SOUTH", (0.0, -distance, 0.0), (0.0, -1.0, 0.0)),
+        ("WEST", (-distance, 0.0, 0.0), (-1.0, 0.0, 0.0)),
+    )
+    return tuple(
+        RoadConnection(
+            identifier,
+            position,
+            direction,
+            options.identifier,
+            options.connection_width_m,
+        )
+        for identifier, position, direction in records
     )
 
 
@@ -502,10 +590,63 @@ def marking_intervals(path_length_m, lod_index=0, phase_m=0.0):
     return tuple(intervals)
 
 
+def bounded_marking_intervals(path_length_m, lod_index=0, phase_m=0.0):
+    """Return dashes with only a sufficiently long final boundary fragment.
+
+    The connector end follows the existing full-dash rule. Only the end at an
+    explicit conflict boundary may clip a dash, and the fragment must retain at
+    least the central intersection minimum length.
+    """
+    if isinstance(path_length_m, bool) or not isinstance(path_length_m, Real):
+        raise TypeError("Road marking path length must be numeric.")
+    length = float(path_length_m)
+    if not math.isfinite(length) or length <= 0.0:
+        raise ValueError("Road marking path length must be finite and positive.")
+    phase = normalize_marking_phase(phase_m)
+    period = ROAD_CONTRACT.marking_period_m
+    first = ROAD_CONTRACT.marking_end_inset_m - phase
+    intervals = list(marking_intervals(length, 0, phase))
+    index = math.floor((length - first) / period)
+    start = first + index * period
+    end = start + ROAD_CONTRACT.marking_dash_length_m
+    tolerance = ROAD_CONTRACT.position_tolerance_m
+    if (
+        start >= -tolerance
+        and start < length - tolerance
+        and end > length + tolerance
+        and length - max(0.0, start)
+        >= ROAD_CONTRACT.intersection_minimum_marking_fragment_m - tolerance
+    ):
+        candidate = (float(max(0.0, start)), length)
+        if candidate not in intervals:
+            intervals.append(candidate)
+    intervals.sort()
+    if int(lod_index) == 2:
+        intervals = intervals[::2]
+    elif int(lod_index) >= 3 and intervals:
+        center = length * 0.5
+        intervals = [
+            min(intervals, key=lambda value: abs((value[0] + value[1]) * 0.5 - center))
+        ]
+    return tuple(intervals)
+
+
 def curve_segments(lod_index=0):
     """Return the contract-owned full-arc segment count for one visual LOD."""
     index = min(3, max(0, int(lod_index)))
     return ROAD_CONTRACT.curve_lod_segments[index]
+
+
+def intersection_corner_segments(lod_index=0):
+    """Return the contract-owned segment count for every rotated corner."""
+    index = min(3, max(0, int(lod_index)))
+    return ROAD_CONTRACT.intersection_corner_lod_segments[index]
+
+
+def intersection_road_arm_segments(lod_index=0):
+    """Return symmetric non-critical roadway subdivisions for one arm."""
+    index = min(3, max(0, int(lod_index)))
+    return ROAD_CONTRACT.intersection_road_lod_arm_segments[index]
 
 
 def longitudinal_segments(length, lod_index=0):

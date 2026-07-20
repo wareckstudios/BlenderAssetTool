@@ -2,8 +2,8 @@
 
 BlenderTool is a modular Blender add-on for procedural, export-ready 3D assets.
 It currently provides three street lamps, a park-bench family, a public trash
-can, the Phase 1 `road_straight` and Phase 2 `road_curve` modular-road assets,
-shared style and
+can, the Phase 1 `road_straight`, Phase 2 `road_curve`, and Phase 8.3
+`road_intersection` modular-road assets, shared style and
 material controls, a hybrid LOD system, simple Collision,
 non-destructive Unreal FBX export, JSON manifests, and atomic declarative batch
 generation for local CI and release-candidate builds.
@@ -24,9 +24,9 @@ To build a deterministic test archive from the repository root:
 python tools/package_addon.py
 ```
 
-The default output for version 0.15.0 is
-`D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip`. An alternative path
-outside the source package can be provided with `--output`. For a fully tested
+The default output for version 0.15.0 is the sibling path
+`BlenderTool-dist/BlenderTool-0.15.0.zip`. An alternative path outside the
+source package can be provided with `--output`. For a fully tested
 release candidate, use the release command below instead of packaging alone.
 
 ## Interface language
@@ -99,11 +99,11 @@ Build and audit the local release candidate with one command:
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tools/build_release_candidate.py `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
-  --output-dir "D:/Programmierung/BlenderTool-dist"
+  --output-dir "<output-dir>"
 ```
 
 On success the tested archive is
-`D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip`; the same directory
+`<output-dir>/BlenderTool-0.15.0.zip`; the same directory
 contains `release_report.json` and `release_report.md`.
 
 ## Included assets
@@ -126,6 +126,10 @@ contains `release_report.json` and `release_report.md`.
   centerline radius, the same connector profiles and materials as Straight
   Road, distance-phased curved markings, native LOD1–LOD3, and segmented UCX
   Collision.
+- **Four-Way Road Intersection** — a centered orthogonal crossing with four
+  exact 12 m connectors, three shared road profiles, rounded 2 m corners,
+  conflict-zone-clipped open markings, native LOD1–LOD3, and symmetric 9/21
+  body UCX Collision.
 
 No asset shapes, material profiles, LOD budgets, Collision geometry, Unreal
 axes, pivot conventions, export scale, or manifest formats are changed by the
@@ -150,7 +154,8 @@ geometry. `AUTO` prefers a generator-native hook and otherwise uses the shared
 controlled fallback. The park bench provides native LOD1–LOD3; the lamps and
 Public Trash Can use the fallback.
 
-`road_straight` and `road_curve` also provide native LOD1–LOD3 that preserve
+`road_straight`, `road_curve`, and `road_intersection` also provide native
+LOD1–LOD3 that preserve
 their connector profiles while reducing longitudinal or angular support loops
 and marking detail. The
 fallback operates on evaluated copies and protects small, role-sensitive,
@@ -201,7 +206,7 @@ Developer references:
 - [Architecture analysis](docs/ARCHITECTURE_ANALYSIS_0.11.md)
 - [Park bench technical notes](docs/PARK_BENCH_TECHNICAL.md)
 - [Public trash can technical notes](docs/PUBLIC_TRASH_CAN_TECHNICAL.md)
-- [Modular road Phase 1–2 technical contract](docs/ROAD_SYSTEM_TECHNICAL.md)
+- [Modular road Phase 1–8.3 technical contract](docs/ROAD_SYSTEM_TECHNICAL.md)
 - [Testing](docs/TESTING.md)
 
 ## Testing
@@ -222,7 +227,7 @@ Run the localization and live language-switch coverage:
 ```
 
 The complete documented headless suite covers metadata discovery,
-enable/disable/re-enable, registry and lifecycle behavior, all six asset
+enable/disable/re-enable, registry and lifecycle behavior, all eight assets,
 families, materials, native and fallback LODs, Collision separation, selected
 and all-assets export, JSON manifests, real FBX re-import, cleanup, deterministic
 packaging, isolated ZIP installation, and language persistence.
@@ -231,7 +236,7 @@ To audit an exact temporary installation ZIP:
 
 ```powershell
 python tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip `
+  --zip "<output-dir>/BlenderTool-0.15.0.zip" `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```
 
@@ -239,6 +244,9 @@ See [docs/TESTING.md](docs/TESTING.md) for every test command and its scope.
 
 ## Scope
 
-This phase does not add road curves, intersections, bridges, distributed
-execution, cloud storage, Nanite, Unreal HLOD, streaming, global
+This development line does not yet add `road_bridge`, final road-system
+integration, distributed execution, cloud storage, Nanite, Unreal HLOD,
+streaming, global
 Blender-language changes, automatic Unreal import, or external publishing.
+The real connected-module Unreal acceptance test and public `0.16.0` release
+remain later phases; temporary 0.15.0 validation ZIPs are not official releases.

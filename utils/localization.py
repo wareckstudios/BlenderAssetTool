@@ -118,6 +118,10 @@ _TEXT = {
         "Connection Profile",
         "Anschlussprofil",
     ),
+    "asset.road_intersection.group.profile": (
+        "Connection Profile",
+        "Anschlussprofil",
+    ),
     "asset.park_bench.variant.slatted_back.label": (
         "Slatted Back Bench",
         "Bank mit Lattenlehne",
@@ -609,6 +613,32 @@ _PARAMETERS = {
             "Bordsteine",
             "Generate raised curbs; automatically disabled without sidewalks",
             "Erzeugt erhöhte Bordsteine; wird ohne Gehwege automatisch deaktiviert",
+        ),
+    },
+    "asset.road_intersection.parameter": {
+        "road_markings": (
+            "Road Markings",
+            "Straßenmarkierungen",
+            "Generate four open connector-phased center-line groups",
+            "Erzeugt vier offene, an den Anschlüssen phasengleiche Mittelliniengruppen",
+        ),
+        "marking_phase_m": (
+            "Marking Phase",
+            "Markierungsphase",
+            "Internal phase measured from every connector toward the center",
+            "Interne, von jedem Anschluss zum Zentrum gemessene Markierungsphase",
+        ),
+        "sidewalks": (
+            "Sidewalks",
+            "Gehwege",
+            "Generate one combined four-corner sidewalk component",
+            "Erzeugt eine kombinierte Gehwegkomponente mit vier Ecken",
+        ),
+        "curbs": (
+            "Curbs",
+            "Bordsteine",
+            "Generate one combined rounded curb component",
+            "Erzeugt eine kombinierte abgerundete Bordsteinkomponente",
         ),
     },
     "asset.public_trash_can.parameter": {

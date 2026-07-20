@@ -16,20 +16,21 @@ Run from the repository root:
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tools/build_release_candidate.py `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
-  --output-dir "D:/Programmierung/BlenderTool-dist"
+  --output-dir "<output-dir>"
 ```
 
 ## Automated stages
 
 The command verifies repository metadata and version, compiles Python, runs all
 documented add-on, generator, material, LOD, localization, export and FBX tests,
-runs the dedicated modular-road contract, connected-module, road batch and
-roundtrip coverage,
+runs the dedicated straight, curve, and four-way-intersection contracts,
+connected-module, road batch, save/reload, and roundtrip coverage,
 runs batch validation/workflow/headless rollback coverage, executes the
 representative batch, builds two archives in separate temporary directories,
 requires identical bytes/SHA-256, and runs the existing isolated installation
 test against exactly the first archive. That installed test verifies version,
-activation, generator/LOD behavior and the batch service imported from the
+activation, generator/LOD behavior, all three shipped road modules, and the
+Phase-8.3 example batch/export through the batch service imported from the
 installed package, then disables/removes the add-on and cleans the profile.
 
 Only after every mandatory step passes is that already-tested first archive

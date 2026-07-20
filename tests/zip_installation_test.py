@@ -108,6 +108,7 @@ def run_zip_installation_test(zip_path, blender_executable):
             "ZIP_ADDON_ENABLE_OK",
             "ZIP_ADDON_OPERATORS_OK",
             "ZIP_INSTALLED_BATCH_OK",
+            "ZIP_INSTALLED_ROAD_INTERSECTION_BATCH_EXPORT_OK",
             "ZIP_ADDON_DISABLE_OK",
             "ZIP_ADDON_REMOVE_OK",
             "BLENDERTOOL_ZIP_BLENDER_TEST_OK",

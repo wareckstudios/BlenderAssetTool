@@ -296,6 +296,7 @@ def build_release_candidate(blender, output_dir):
             "public_trash_can_test.py",
             "road_straight_test.py",
             "road_curve_test.py",
+            "road_intersection_test.py",
             "lod_system_test.py",
             "localization_test.py",
             "blender_smoke_test.py",

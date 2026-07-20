@@ -40,6 +40,17 @@ def _world_bounds(obj):
     return minimum, maximum
 
 
+def _combined_world_bounds(objects):
+    coordinates = [
+        obj.matrix_world @ Vector(corner)
+        for obj in objects
+        for corner in obj.bound_box
+    ]
+    minimum = tuple(min(coordinate[axis] for coordinate in coordinates) for axis in range(3))
+    maximum = tuple(max(coordinate[axis] for coordinate in coordinates) for axis in range(3))
+    return minimum, maximum
+
+
 def _assert_identity(obj):
     assert obj.location.length < 1e-5, (obj.name, tuple(obj.location))
     assert all(abs(value) < 1e-5 for value in obj.rotation_euler), (
@@ -125,14 +136,25 @@ def _run_case(case):
     assert result == {"FINISHED"}, result
 
     mesh_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
-    main_objects = [obj for obj in mesh_objects if obj.name == case["asset_name"]]
-    assert len(main_objects) == 1, [obj.name for obj in mesh_objects]
-    main = main_objects[0]
-    _assert_identity(main)
-    assert main.get("blender_tool_generator") == case["generator_id"]
-    assert main.get("blender_tool_export_asset") == case["asset_name"]
+    collision_objects = sorted(
+        (obj for obj in mesh_objects if obj.name.startswith("UCX_")),
+        key=lambda obj: obj.name,
+    )
+    visible_objects = [obj for obj in mesh_objects if obj not in collision_objects]
+    if "expected_visible_names" in case:
+        assert sorted(obj.name for obj in visible_objects) == sorted(
+            case["expected_visible_names"]
+        ), [obj.name for obj in visible_objects]
+    else:
+        main_objects = [obj for obj in visible_objects if obj.name == case["asset_name"]]
+        assert len(main_objects) == 1, [obj.name for obj in mesh_objects]
+        visible_objects = main_objects
+        assert visible_objects[0].get("blender_tool_export_asset") == case["asset_name"]
+    for obj in visible_objects:
+        _assert_identity(obj)
+        assert obj.get("blender_tool_generator") == case["generator_id"]
 
-    minimum, maximum = _world_bounds(main)
+    minimum, maximum = _combined_world_bounds(visible_objects)
     _assert_close(minimum[2], 0.0, 2e-4)
     expected_dimensions = case["dimensions_m"]
     for axis, key in enumerate(("width", "depth", "height")):
@@ -141,27 +163,28 @@ def _run_case(case):
         tolerance = max(2e-4, abs(expected) * 2e-4)
         _assert_close(actual, expected, tolerance)
     if case.get("open_top", False):
-        _assert_open_top(main, maximum[2])
+        assert len(visible_objects) == 1
+        _assert_open_top(visible_objects[0], maximum[2])
 
-    actual_materials = tuple(
-        material.name for material in main.data.materials if material is not None
-    )
+    actual_materials = tuple(sorted({
+        material.name
+        for obj in visible_objects
+        for material in obj.data.materials
+        if material is not None
+    }))
     assert set(actual_materials) == set(case["material_names"]), (
         actual_materials,
         case["material_names"],
     )
     used_materials = {
-        main.data.materials[polygon.material_index].name
-        for polygon in main.data.polygons
-        if polygon.material_index < len(main.data.materials)
-        and main.data.materials[polygon.material_index] is not None
+        obj.data.materials[polygon.material_index].name
+        for obj in visible_objects
+        for polygon in obj.data.polygons
+        if polygon.material_index < len(obj.data.materials)
+        and obj.data.materials[polygon.material_index] is not None
     }
     assert used_materials == set(case["material_names"]), used_materials
 
-    collision_objects = sorted(
-        (obj for obj in mesh_objects if obj.name.startswith("UCX_")),
-        key=lambda obj: obj.name,
-    )
     assert [obj.name for obj in collision_objects] == sorted(case["collision_names"])
     for collision in collision_objects:
         _assert_identity(collision)
@@ -170,8 +193,10 @@ def _run_case(case):
         _assert_closed_convex(collision)
 
     return {
-        "asset_name": main.name,
-        "dimensions_m": tuple(round(float(value), 6) for value in main.dimensions),
+        "asset_name": case.get("asset_name", "+".join(obj.name for obj in visible_objects)),
+        "dimensions_m": tuple(
+            round(float(maximum[index] - minimum[index]), 6) for index in range(3)
+        ),
         "materials": actual_materials,
         "collision_count": len(collision_objects),
     }

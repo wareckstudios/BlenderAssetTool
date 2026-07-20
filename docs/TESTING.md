@@ -40,6 +40,10 @@ CI sichtbar.
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
+  --python tests/road_intersection_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
   --python tests/lod_system_test.py
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
@@ -84,6 +88,16 @@ gemeinsame Markierungsphase über Gerade–Kurve–Gerade, isolierten UUID-Lifec
 Merge-Export, additive Manifeste, einen echten FBX-Reimport, den sechsteiligen
 Batch und Speichern/Neuladen einer `.blend`-Datei ab.
 
+Der Kreuzungstest prüft Mittelpunktpivot, vier 12-m-Connectoren, alle vier
+Straight-Anschlussquerschnitte, tatsächliche 90°/180°/270°-Punkt-, Flächen-
+und Materialsignatursymmetrie,
+zusammenhängende und intern trennflächenfreie Fahrbahn, analytische Ecken,
+alle Profile sowie die konfliktzonenfreie Markierung. Hinzu kommen isolierter
+Straight-/Curve-/Intersection-Lifecycle, explizite Instance-ID, 9/21 konvexe
+UCX-Körper, streng sinkende native LODs, Komponenten-/Merge-/LOD-FBX,
+additives Manifest, echte Reimports von Basis-, LOD- und Komponenten-FBX, den
+achtteiligen Phase-8.3-Batch sowie Save/Reload/Regenerate einer `.blend`-Datei.
+
 Der LOD-Systemtest prüft das generische Datenmodell und seine Fehlerfälle,
 native Parkbank-LODs, den gemeinsamen Fallback am strukturell anderen Public
 Trash Can, LOD1–LOD3, Protected-Rollen, Budgets, Silhouetten, Bounds, Pivot,
@@ -101,7 +115,8 @@ temporäres Cleanup.
 ```
 
 Der Test erzeugt alle drei Lampen, die Slatted-Back-Parkbank, die
-Flared-Open-Top-Mülltonne, Straight Road und Road Curve, prüft die
+Flared-Open-Top-Mülltonne, Straight Road, Road Curve und Road Intersection,
+prüft die
 Lampenstandardwerte und ihre etablierten Metriken, Material-Tuning, getrennten
 und gemergten Export, UCX, JSON sowie einen separaten FBX-Import in eine zweite
 Headless-Blender-Instanz. Maße, Pivot, Achsen, Objektzahl, Slots, Collision und
@@ -127,6 +142,23 @@ auf Lücken, Höhen- und Seitensprünge, Tangentenknicke, Radien, Profilbreite,
 Markierungsrhythmus, Restkomponenten und Z-Fighting geprüft werden. Dieser
 Blender-Test ersetzt weder eine interaktive Viewport-Abnahme noch den späteren
 verbindlichen Unreal-Verbundtest.
+
+## Reproduzierbare Blender-Sichtprüfung der Kreuzung
+
+```powershell
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/road_intersection_visual_test.py -- `
+  "<temporary-output>/BlenderTool_RoadIntersection_Phase3B"
+```
+
+Das Skript legt außerhalb des Add-on-Pakets eine Vollprofil-Kreuzung mit vier
+Geraden, eine Bare-Road-Kreuzung mit zwei Geraden, eine Kreuzung ohne
+Markierungen, das Profil ohne Curbs und separat sichtbare LOD0–LOD3 an. Es
+rendert ein finales Abnahmebild,
+schreibt die `.blend`-Szene und erzeugt gezielte Merge-/Komponenten-FBX sowie
+Manifest. Der Render ist auf Ecklücken, Anschlussversatz, Symmetrie,
+Markierungsausschluss, Restkomponenten und sichtbare LOD-Ecken zu prüfen.
 
 ## Batchvalidierung, Transaktion und Headless-CLI
 
@@ -173,12 +205,12 @@ Der repräsentative Lauf lautet:
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip `
+  --zip "<output-dir>/BlenderTool-0.15.0.zip" `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/language_persistence_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.15.0.zip `
+  --zip "<output-dir>/BlenderTool-0.15.0.zip" `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```
 
@@ -200,7 +232,7 @@ Englisch. Anschließend wird das vollständige Testprofil entfernt.
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tools/build_release_candidate.py `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
-  --output-dir D:/Programmierung/BlenderTool-dist
+  --output-dir "<output-dir>"
 ```
 
 Dieser eine Befehl führt die statische Prüfung, alle oben dokumentierten

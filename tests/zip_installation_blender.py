@@ -1,6 +1,7 @@
 """Blender-side worker that installs and validates exactly one supplied ZIP."""
 
 import importlib.util
+import json
 import os
 from pathlib import Path
 import shutil
@@ -210,6 +211,21 @@ def main():
                     "scale": [1.0, 1.0, 1.0],
                 },
             },
+            {
+                "instance_id": "installed_intersection",
+                "asset_id": "road_intersection",
+                "parameters": {
+                    "road_markings": True,
+                    "marking_phase_m": 0.0,
+                    "sidewalks": True,
+                    "curbs": True,
+                },
+                "transform": {
+                    "location": [45.0, 0.0, 0.0],
+                    "rotation_degrees": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                },
+            },
         ],
     }
     batch_result = run_batch(batch_document, batch_output)
@@ -217,10 +233,49 @@ def main():
     assert (
         batch_output / "installed_zip_smoke" / "batch_manifest.json"
     ).is_file()
-    assert len(list(batch_result.final_directory.rglob("*.fbx"))) == 5
+    assert len(list(batch_result.final_directory.rglob("*.fbx"))) == 6
     assert {
         entry["asset_id"] for entry in batch_result.manifest["instances"]
-    }.issuperset({"road_straight", "road_curve"})
+    }.issuperset({"road_straight", "road_curve", "road_intersection"})
+    intersection_entry = next(
+        entry
+        for entry in batch_result.manifest["instances"]
+        if entry["asset_id"] == "road_intersection"
+    )
+    assert intersection_entry["asset_contract"]["collision"]["ucx_body_count"] == 21
+    assert not get_generated_objects()
+
+    installed_phase3_spec = (
+        installed_init.parent
+        / "examples"
+        / "batches"
+        / "road_intersection_phase3a.json"
+    )
+    assert installed_phase3_spec.is_file()
+    phase3_document = json.loads(installed_phase3_spec.read_text(encoding="utf-8"))
+    # Keep the staging root short enough for Blender's temporary LOD FBX names
+    # on Windows while the isolated profile itself remains fully separated.
+    phase3_output = Path(os.environ["BLENDERTOOL_ZIP_TEST_ROOT"]) / "p3"
+    phase3_result = run_batch(phase3_document, phase3_output)
+    assert phase3_result.exit_code == 0, phase3_result.report
+    assert phase3_result.final_directory.joinpath("batch_manifest.json").is_file()
+    assert len(phase3_result.manifest["instances"]) == 8
+    assert len(list(phase3_result.final_directory.rglob("*.fbx"))) == 11
+    phase3_intersections = [
+        entry
+        for entry in phase3_result.manifest["instances"]
+        if entry["asset_id"] == "road_intersection"
+    ]
+    assert len(phase3_intersections) == 2
+    assert {
+        entry["asset_contract"]["collision"]["ucx_body_count"]
+        for entry in phase3_intersections
+    } == {9, 21}
+    assert all(
+        (phase3_result.final_directory / output["path"]).is_file()
+        for entry in phase3_result.manifest["instances"]
+        for output in entry["outputs"]
+    )
     assert not get_generated_objects()
 
     settings = bpy.context.scene.blender_tool
@@ -305,6 +360,7 @@ def main():
     print("ZIP_ADDON_ENABLE_OK")
     print("ZIP_ADDON_OPERATORS_OK", len(REQUIRED_OPERATOR_IDS))
     print("ZIP_INSTALLED_BATCH_OK")
+    print("ZIP_INSTALLED_ROAD_INTERSECTION_BATCH_EXPORT_OK")
     print("ZIP_ADDON_DISABLE_OK")
     print("ZIP_ADDON_REMOVE_OK")
     print("BLENDERTOOL_ZIP_BLENDER_TEST_OK")

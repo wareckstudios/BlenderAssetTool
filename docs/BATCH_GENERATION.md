@@ -25,11 +25,12 @@ presets and parameters resolve to the registered defaults. Instance values
 override batch defaults.
 
 Real asset IDs are `classic_street_lamp`, `bad_street_lamp`,
-`rich_street_lamp`, `park_bench`, `public_trash_can`, `road_straight`, and
-`road_curve`.
+`rich_street_lamp`, `park_bench`, `public_trash_can`, `road_straight`,
+`road_curve`, and `road_intersection`.
 Lamp variant is
 `default`; Park Bench variants are `slatted_back` and `backless`; Public Trash
-Can uses `flared_open_top`; Straight Road uses `default`. Presets are
+Can uses `flared_open_top`; Straight Road, Road Curve, and Road Intersection
+use `default`. Presets are
 `GROUNDED_STYLIZED`, `MORE_REALISTIC`,
 and `MORE_SIMPLIFIED`.
 
@@ -45,6 +46,14 @@ the registered property group; arbitrary JSON-driven `setattr` is impossible.
 Parameter names and current ranges can be read from each asset's registered
 `parameters` tuple. The example intentionally overrides only `total_height`,
 `armrests`, `fasteners`, and `inner_liner`; `{}` selects all registered defaults.
+
+`road_intersection` accepts `road_markings`, hidden `marking_phase_m`,
+`sidewalks`, and `curbs`; connector positions, corner radius, exclusion zone,
+and LOD segmentation remain immutable contract values.
+`examples/batches/road_intersection_phase3a.json` is the Phase-8.3 acceptance
+batch: a full-profile center with four outward START-connected straights and a
+separate bare-road center with two matching straights. Its connector phase is
+zero, placing every module boundary in the normal 3 m marking gap.
 
 ## LOD and Collision
 

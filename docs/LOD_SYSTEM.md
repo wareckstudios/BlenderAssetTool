@@ -85,6 +85,19 @@ Bogenmittelpunkt nächsten vollständigen Dash. Pivot, `(0,0,0)`- und
 unverändert. Die sechs Collision-Segmente pro aktivem Kollisionsband stammen
 unabhängig von LOD immer aus dem Basisvertrag.
 
+`RoadIntersectionGenerator` rekonstruiert die vierfach rotationssymmetrische
+Kreuzung nativ. Eine kanonische Ecke wird für jede Stufe exakt viermal gedreht;
+die Ecksegmente sinken von 12 auf 8, 4 und 1, die koplanaren Armstützen von 6
+auf 4, 2 und 1. Connectoren, lineare Anschlussquerschnitte, 2-m-Eckradius,
+Pivot, Zentrum, Fahrbahnhöhe, Profil-ID, Bounds, Rollen und Slots bleiben exakt.
+LOD2 verwendet jedes zweite begrenzte Arm-Dash-Intervall, LOD3 genau einen
+identischen Dash pro Arm. Die 9 beziehungsweise 21 UCX-Körper werden weiterhin
+ausschließlich aus dem LOD0-Vertrag erzeugt.
+
+Die abgenommenen Vollprofilmetriken LOD0–LOD3 sind 720/1.388, 528/1.004,
+336/620 und 200/348 Vertices/Dreiecke. Alle vier Stufen bleiben geschlossen,
+manifold, degeneratfrei und besitzen dieselbe Rollen- und Materialreihenfolge.
+
 ## Kontrollierter gemeinsamer Fallback
 
 Der Fallback wird unter Blender 4.5.1 mit einem `COLLAPSE`-Decimate-Modifier
@@ -159,6 +172,10 @@ Die Headless-Defaultmessung mit `balanced` ergibt:
 | Road Curve, nativ | LOD1 | 948 | 35,422 % | 998 | 0,000443 | 0,000000 |
 | Road Curve, nativ | LOD2 | 540 | 63,215 % | 660 | 0,000706 | 0,000000 |
 | Road Curve, nativ | LOD3 | 272 | 81,471 % | 367 | 0,010634 | 0,000000 |
+| Road Intersection, nativ | LOD0 | 1.388 | – | – | – | – |
+| Road Intersection, nativ | LOD1 | 1.004 | 27,666 % | 944 | 0,000000 | 0,000000 |
+| Road Intersection, nativ | LOD2 | 620 | 55,331 % | 625 | 0,000000 | 0,000000 |
+| Road Intersection, nativ | LOD3 | 348 | 74,928 % | 347 | 0,000000 | 0,000000 |
 
 Triangles sind ausgewertete Mesh-Triangles einschließlich der auf LOD0
 vorhandenen Modifier. Andere Style-/Parameterwerte erzeugen entsprechend

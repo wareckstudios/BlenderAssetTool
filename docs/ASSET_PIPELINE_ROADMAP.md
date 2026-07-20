@@ -571,9 +571,10 @@ Status
   Mittellinienradius, drei unveränderten V1-Profil-IDs, distanzphasengleichen
   Bogenmarkierungen, 32/20/12/6 Segmenten für LOD0–LOD3, maximal 18 konvexen
   UCX-Körpern sowie Gerade-Kurve-Gerade-Batch, FBX-Roundtrip und isolierter
-  Lifecycle. Kreuzung und Brücke bleiben ausdrücklich offen.
+  Lifecycle. Die Kreuzung ist inzwischen in Phase 8.3 abgeschlossen; die
+  Brücke bleibt ausdrücklich offen.
 
-## 8.3 Vier-Wege-Kreuzung
+## 8.3 Vier-Wege-Kreuzung — abgeschlossen
 
 Ziel
 : `road_intersection` als zusammenhängende, rotationssymmetrische
@@ -625,7 +626,15 @@ Mögliche Risiken
   wirken.
 
 Status
-: Offen. Beginnt erst nach stabiler Abnahme der Phasen 8.1 und 8.2.
+: Abgeschlossen auf der unveränderten öffentlichen Entwicklungsversion 0.15.0.
+  Implementiert und abgenommen sind die zusammenhängende orthogonale
+  Vier-Wege-Kreuzung mit Mittelpunktpivot, vier 12-m-Connectoren, drei
+  identischen V1-Profilen, 2-m-Eckradius, richtungskonsistenter
+  Connector-Markierungsphase, 3,5-m-Ausschlusszone, 12/8/4/1 Ecksegmenten,
+  9/21 UCX-Körpern, Komponenten-/Merge-/LOD-FBX, echtem Reimport,
+  Save/Reload/Regenerate, Phase-8.3-Batch und isoliertem ZIP-Batch/Export.
+  Der finale Headless-Render wurde bildlich geprüft. Ein Unreal-Test ist damit
+  ausdrücklich nicht behauptet.
 
 ## 8.4 Brücke
 
@@ -754,7 +763,7 @@ Status
 ### Gesamtstatus des modularen Straßensystems
 
 Status
-: Offen. Nächster konkreter Schritt ist Phase 8.3 „Vier-Wege-Kreuzung“.
+: Offen. Nächster konkreter Schritt ist Phase 8.4 „Brücke“.
   Das vollständige Straßensystem und BlenderTool `0.16.0`
   gelten erst nach Abschluss aller fünf Phasen und bestandenem manuellem
   Unreal-Verbundtest als abgeschlossen.

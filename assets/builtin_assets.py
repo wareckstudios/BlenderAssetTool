@@ -48,6 +48,7 @@ from .park_bench import build_park_bench_definition
 from .public_trash_can import build_public_trash_can_definition
 from .road_straight import build_road_straight_definition
 from .road_curve import build_road_curve_definition
+from .road_intersection import build_road_intersection_definition
 
 
 _COMMON_CAPABILITIES = frozenset(
@@ -247,4 +248,5 @@ def build_builtin_asset_definitions():
         build_public_trash_can_definition(),
         build_road_straight_definition(),
         build_road_curve_definition(),
+        build_road_intersection_definition(),
     )

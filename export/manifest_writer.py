@@ -129,6 +129,17 @@ def build_manifest(context, prepared, config):
     }
     asset_contract = definition.build_manifest_data(parameter_values)
     if asset_contract:
+        asset_contract = dict(asset_contract)
+        asset_contract.update(
+            {
+                "asset_instance": {
+                    "instance_id": manifest["instance_id"],
+                    "variant": manifest["asset_variant"],
+                },
+                "tool_version": BLENDER_TOOL_VERSION,
+                "export_mode": config.export_mode,
+            }
+        )
         manifest["asset_contract"] = asset_contract
     return manifest
 
