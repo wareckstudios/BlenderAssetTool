@@ -1,4 +1,4 @@
-"""Low-poly convex UCX collision primitives for supported lamp profiles."""
+"""Low-poly convex UCX collision primitives for supported asset profiles."""
 
 import math
 

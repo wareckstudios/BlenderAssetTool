@@ -291,7 +291,7 @@ def _assert_registration_and_defaults(settings):
     assert definition.material_profile_id == PUBLIC_TRASH_CAN_GENERATOR_ID
     assert definition.collision_strategy.identifier == "simple_ucx"
     assert definition.export_behavior.asset_name == "SM_PublicTrashCan"
-    assert definition.generator_version == "0.13.0"
+    assert definition.generator_version == "0.14.0"
     assert definition.manifest_metadata["open_top"] is True
     assert definition.manifest_metadata["reference_image_packaged"] is False
 
@@ -600,7 +600,7 @@ def _assert_exports_and_manifest(settings):
         assert manifest["asset_category"] == "Street Furniture"
         assert manifest["asset_variant"] == FLARED_OPEN_TOP_VARIANT
         assert manifest["instance_id"] == instance_id
-        assert manifest["generator_version"] == "0.13.0"
+        assert manifest["generator_version"] == "0.14.0"
         assert manifest["asset_metadata"]["open_top"] is True
         parameters = manifest["parameters"]
         assert abs(parameters["total_height"] - 1.0) < 1e-6

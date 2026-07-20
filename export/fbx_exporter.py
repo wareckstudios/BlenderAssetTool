@@ -265,7 +265,7 @@ def export_lamp_type(
     *,
     use_type_subdirectory=False,
 ):
-    """Export one generated lamp and return an immutable result snapshot."""
+    """Export one generated asset and return an immutable result snapshot."""
     spec = get_asset_export_spec(generator_id)
     base_directory = _validate_base_directory(config)
     fbx_path, manifest_path = output_paths(

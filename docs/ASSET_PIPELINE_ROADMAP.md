@@ -1,6 +1,6 @@
 # Asset-Pipeline-Roadmap
 
-Stand: BlenderTool 0.13.0, Blender 4.5.1 LTS.
+Stand: BlenderTool 0.14.0, Blender 4.5.1 LTS.
 
 Der bereits erfolgreich durchgeführte manuelle Unreal-Importtest der drei
 Straßenlaternen bleibt abgeschlossen und ist keine offene Roadmap-Aufgabe.
@@ -221,10 +221,54 @@ Ergebnis
   `docs/LOD_SYSTEM.md` beschrieben.
 
 Status
-: Abgeschlossen. Nächster Hauptschritt ist die Batch-Generierung und
-  maschinenlesbare Release-Validierung.
+: Abgeschlossen. Vor der Batch-Generierung folgt die eigenständige
+  Stabilisierung und Lokalisierung der Benutzeroberfläche.
 
-## 5. Batch-Generierung, Validierung und Release-Ablauf vervollständigen
+## 5. Stabilisierung, generische Exportbegriffe und zweisprachige UI — abgeschlossen
+
+Ziel
+: Eine konsistente, demonstrierbare Oberfläche mit Englisch als Standardsprache,
+  optionalem Deutsch und asset-neutralen Begriffen in allen gemeinsamen
+  Generator-, LOD-, Material- und Exportbereichen bereitstellen.
+
+Abgrenzung
+: Keine neuen Assets, Geometrie-, Material-, LOD-, Collision-, Pivot-, Achsen-,
+  Skalierungs- oder Manifestverträge. Keine Batch-Generierung und keine
+  vorgezogene öffentliche Release-Automatisierung.
+
+Konkrete Abschlusskriterien
+
+- zentrale, vollständige ENGLISH/GERMAN-Übersetzungsressource mit sicherem
+  englischem Fallback;
+- persistente Sprache in genau einer `AddonPreferences`-Property;
+- kompaktes Sprachmenü im Hauptpanel und sofortige Aktualisierung ohne
+  Add-on-Neuregistrierung oder Verlust gespeicherter Scene-Werte;
+- lokalisierte Panel-/Operator-Metadaten, Property-Namen, Tooltips, Enumtexte,
+  Status- und Reportmeldungen;
+- `Selected Asset` beziehungsweise `Ausgewähltes Asset` im generischen Export;
+- keine veralteten Lampenbegriffe in gemeinsamen Exportkomponenten, während
+  stabile interne Operator- und Property-Identifier erhalten bleiben;
+- nachgewiesen sprachunabhängige Asset-IDs, Namen, Rollen, Materialslots,
+  LOD-Stufen, Exportdateinamen sowie Manifest-Schlüssel und -werte;
+- vollständige Generator-, Material-, LOD-, Collision-, Export-, Roundtrip-,
+  Cleanup-, Enable/Disable/Re-enable- und isolierte Installationstests;
+- englische README, aktualisierte Testdokumentation und Release Notes.
+
+Ergebnis
+
+- `utils/localization.py` verwaltet die kanonischen englischen Texte und alle
+  deutschen Übersetzungen über stabile Schlüssel.
+- RNA-Metadaten werden bei Sprachwechsel in-place mit identischen technischen
+  Property-Identifiern neu gebunden; gespeicherte Werte bleiben erhalten.
+- Panel- und Operator-Metadaten werden ohne Unregister/Register aktualisiert.
+- Generische Exporttexte und Meldungen verwenden ausschließlich Asset-Begriffe.
+- Headless-Sprachtests vergleichen Settings, Registrydaten, Objekt-/LOD-Rollen,
+  Materialslots, Dateinamen und Manifestdaten vor und nach dem Sprachwechsel.
+
+Status
+: Abgeschlossen mit 0.14.0.
+
+## 6. Batch-Generierung, Validierung und Release-Ablauf vervollständigen
 
 Ziel
 : Viele definierte Instanzen reproduzierbar erzeugen, prüfen, exportieren und
@@ -260,7 +304,7 @@ Mögliche Risiken
 - unklare Semantik bei teilweisem Batchfehler;
 - Dateinamenskollisionen zwischen Varianten und Instanzen.
 
-## 6. Fortlaufende Integration weiterer Assets
+## 7. Fortlaufende Integration weiterer Assets
 
 Ziel
 : Weitere Straßenmöbel, Brunnen, Straßenelemente und später Fahrzeuge anhand

@@ -107,7 +107,7 @@ def _assert_hierarchy_metadata(definition, root):
     assert root[ASSET_VARIANT_PROPERTY] == definition.default_variant
     assert root[COMPONENT_ROLE_PROPERTY] == "ROOT"
     assert root[EXPORT_ROLE_PROPERTY] == EXPORT_ROLE_NONE
-    assert root[GENERATOR_VERSION_PROPERTY] == "0.13.0"
+    assert root[GENERATOR_VERSION_PROPERTY] == "0.14.0"
     assert not root[TEMPORARY_PROPERTY]
     assert root.children
     component_roles = set()
@@ -115,7 +115,7 @@ def _assert_hierarchy_metadata(definition, root):
         assert child[ASSET_ID_PROPERTY] == definition.asset_id
         assert child[ASSET_VARIANT_PROPERTY] == definition.default_variant
         assert child[INSTANCE_ID_PROPERTY] == instance_id
-        assert child[GENERATOR_VERSION_PROPERTY] == "0.13.0"
+        assert child[GENERATOR_VERSION_PROPERTY] == "0.14.0"
         assert child[COMPONENT_ROLE_PROPERTY]
         component_roles.add(child[COMPONENT_ROLE_PROPERTY])
         if child.type == "MESH":

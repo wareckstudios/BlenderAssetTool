@@ -40,7 +40,7 @@ def _test_metadata_discovery():
         metadata_module = module_cache["BlenderTool"]
         assert metadata_module in discovered_modules
         assert metadata_module.bl_info["name"] == "BlenderTool"
-        assert metadata_module.bl_info["version"] == (0, 13, 0)
+        assert metadata_module.bl_info["version"] == (0, 14, 0)
         assert metadata_module.bl_info["blender"] == (4, 5, 1)
         assert Path(metadata_module.__file__).resolve() == (
             package_root / "__init__.py"
@@ -58,11 +58,14 @@ def _test_enable_disable():
     )
     assert module is not None, errors
     assert not errors, errors
-    assert module.bl_info["version"] == (0, 13, 0)
+    assert module.bl_info["version"] == (0, 14, 0)
     assert addon_utils.check("BlenderTool") == (False, True)
     assert hasattr(bpy.types.Scene, "blender_tool")
     from BlenderTool.assets.catalog import BUILTIN_ASSET_IDS
     from BlenderTool.assets.registry import get_asset_registry
+    from BlenderTool.ui.preferences import BLENDERTOOL_AddonPreferences
+
+    assert BLENDERTOOL_AddonPreferences.is_registered
 
     assert get_asset_registry().ids() == BUILTIN_ASSET_IDS
 
@@ -75,6 +78,30 @@ def _test_enable_disable():
     assert not errors, errors
     assert addon_utils.check("BlenderTool") == (False, False)
     assert not hasattr(bpy.types.Scene, "blender_tool")
+    assert not BLENDERTOOL_AddonPreferences.is_registered
+    assert len(get_asset_registry()) == 0
+
+    module = addon_utils.enable(
+        "BlenderTool",
+        default_set=False,
+        persistent=False,
+        handle_error=errors.append,
+    )
+    assert module is not None, errors
+    assert not errors, errors
+    assert hasattr(bpy.types.Scene, "blender_tool")
+    assert BLENDERTOOL_AddonPreferences.is_registered
+    assert BLENDERTOOL_AddonPreferences.bl_rna.properties["language"].default == "ENGLISH"
+
+    result = addon_utils.disable(
+        "BlenderTool",
+        default_set=False,
+        handle_error=errors.append,
+    )
+    assert result is None
+    assert not errors, errors
+    assert not hasattr(bpy.types.Scene, "blender_tool")
+    assert not BLENDERTOOL_AddonPreferences.is_registered
     assert len(get_asset_registry()) == 0
 
 
@@ -83,6 +110,7 @@ def main():
     _test_enable_disable()
     print("ADDON_METADATA_DISCOVERY_OK")
     print("ADDON_ENABLE_DISABLE_OK")
+    print("ADDON_REENABLE_LOCALIZATION_CLEANUP_OK")
     print("BLENDERTOOL_INSTALLATION_TEST_OK")
 
 

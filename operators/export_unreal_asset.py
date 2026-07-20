@@ -1,4 +1,4 @@
-"""User-facing operators for selected and all-lamp Unreal exports."""
+"""User-facing operators for selected and all-asset Unreal exports."""
 
 import bpy
 
@@ -13,14 +13,15 @@ from ..properties.export_properties import (
     get_unreal_export_property_group,
 )
 from ..properties.tool_properties import get_selected_asset_id
+from ..utils.localization import ENGLISH, log_exception, tr
 
 
 class BLENDERTOOL_OT_export_selected_lamp_type(bpy.types.Operator):
-    """Export only the lamp selected in the generator UI."""
+    """Export only the asset selected in the generator UI."""
 
     bl_idname = "blendertool.export_selected_lamp_type"
-    bl_label = "Export Selected Asset"
-    bl_description = "Exportiert den ausgewählten Asset-Typ nichtdestruktiv als Unreal-FBX"
+    bl_label = tr("operator.export_selected.label", ENGLISH)
+    bl_description = tr("operator.export_selected.description", ENGLISH)
     bl_options = {"REGISTER"}
 
     def execute(self, context):
@@ -31,18 +32,19 @@ class BLENDERTOOL_OT_export_selected_lamp_type(bpy.types.Operator):
             generator_id = get_selected_asset_id(context)
             result = export_lamp_type(context, generator_id, config)
         except (UnrealExportError, OSError, RuntimeError, ValueError) as exc:
-            self.report({"ERROR"}, str(exc))
+            log_exception("selected asset export", exc)
+            self.report({"ERROR"}, tr("error.export"))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"Unreal-FBX exportiert: {result.fbx_path}")
+        self.report({"INFO"}, tr("report.export.selected", path=result.fbx_path))
         return {"FINISHED"}
 
 
 class BLENDERTOOL_OT_export_all_lamp_types(bpy.types.Operator):
-    """Export all supported generated lamps to separate directories."""
+    """Export all supported generated assets to separate directories."""
 
     bl_idname = "blendertool.export_all_lamp_types"
-    bl_label = "Export All Assets"
-    bl_description = "Exportiert alle erzeugten registrierten Assets in getrennte Unterordner"
+    bl_label = tr("operator.export_all.label", ENGLISH)
+    bl_description = tr("operator.export_all.description", ENGLISH)
     bl_options = {"REGISTER"}
 
     def execute(self, context):
@@ -52,7 +54,8 @@ class BLENDERTOOL_OT_export_all_lamp_types(bpy.types.Operator):
             config = get_unreal_export_config(context, EXPORT_MODE_ALL)
             results = export_all_lamp_types(context, config)
         except (UnrealExportError, OSError, RuntimeError, ValueError) as exc:
-            self.report({"ERROR"}, str(exc))
+            log_exception("all assets export", exc)
+            self.report({"ERROR"}, tr("error.export"))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"{len(results)} Unreal-FBX-Dateien exportiert.")
+        self.report({"INFO"}, tr("report.export.all", count=len(results)))
         return {"FINISHED"}

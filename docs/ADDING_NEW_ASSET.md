@@ -684,6 +684,6 @@ isoliert installieren:
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.13.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```

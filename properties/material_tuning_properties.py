@@ -15,6 +15,7 @@ from ..materials.material_tuning import (
     MaterialTuningConfig,
 )
 from ..styles.style_config import SCENE_PROPERTY_NAME
+from ..utils.localization import ENGLISH, tr
 
 
 PROFILE_PROPERTY_NAMES = {
@@ -24,11 +25,11 @@ PROFILE_PROPERTY_NAMES = {
 }
 
 
-def _scalar_property(name):
+def _scalar_property(name, language=ENGLISH):
     spec = MATERIAL_TUNING_SPECS[name]
     return FloatProperty(
-        name=spec.label,
-        description=spec.description,
+        name=tr(f"material.{name}.label", language),
+        description=tr(f"material.{name}.description", language),
         min=spec.minimum,
         max=spec.maximum,
         default=spec.default,
@@ -37,7 +38,7 @@ def _scalar_property(name):
 
 
 class BlenderToolMaterialTuningProperties(bpy.types.PropertyGroup):
-    """Constrained offsets stored separately for each lamp profile."""
+    """Constrained offsets stored separately for each asset profile."""
 
     metal_hue_shift: _scalar_property("metal_hue_shift")
     metal_brightness: _scalar_property("metal_brightness")
@@ -47,8 +48,8 @@ class BlenderToolMaterialTuningProperties(bpy.types.PropertyGroup):
     glass_roughness_offset: _scalar_property("glass_roughness_offset")
     glass_transmission_offset: _scalar_property("glass_transmission_offset")
     light_color: FloatVectorProperty(
-        name=LIGHT_COLOR_LABEL,
-        description=LIGHT_COLOR_DESCRIPTION,
+        name=tr("material.light_color.label", ENGLISH),
+        description=tr("material.light_color.description", ENGLISH),
         size=4,
         subtype="COLOR_GAMMA",
         min=LIGHT_COLOR_MINIMUM,
@@ -63,6 +64,25 @@ class BlenderToolMaterialTuningProperties(bpy.types.PropertyGroup):
     wood_grain_scale: _scalar_property("wood_grain_scale")
     wood_bump_strength: _scalar_property("wood_bump_strength")
     wood_aging: _scalar_property("wood_aging")
+
+
+def refresh_localized_metadata(language):
+    """Rebind material RNA metadata while retaining every tuning value."""
+    for name in MATERIAL_TUNING_SPECS:
+        setattr(
+            BlenderToolMaterialTuningProperties,
+            name,
+            _scalar_property(name, language),
+        )
+    BlenderToolMaterialTuningProperties.light_color = FloatVectorProperty(
+        name=tr("material.light_color.label", language),
+        description=tr("material.light_color.description", language),
+        size=4,
+        subtype="COLOR_GAMMA",
+        min=LIGHT_COLOR_MINIMUM,
+        max=LIGHT_COLOR_MAXIMUM,
+        default=LIGHT_COLOR_DEFAULT,
+    )
 
 
 def get_material_tuning_property_group(context, profile_identifier):

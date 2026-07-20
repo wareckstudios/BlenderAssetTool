@@ -82,7 +82,7 @@ def main():
     assert "BlenderTool" in discovered
     metadata_module = discovered["BlenderTool"]
     assert metadata_module.bl_info["name"] == "BlenderTool"
-    assert metadata_module.bl_info["version"] == (0, 13, 0)
+    assert metadata_module.bl_info["version"] == (0, 14, 0)
 
     installed_init = Path(metadata_module.__file__).resolve()
     isolated_scripts = Path(os.environ["BLENDER_USER_SCRIPTS"]).resolve()
@@ -101,7 +101,7 @@ def main():
     assert module is not None, errors
     assert not errors, errors
     assert Path(module.__file__).resolve() == installed_init
-    assert module.bl_info["version"] == (0, 13, 0)
+    assert module.bl_info["version"] == (0, 14, 0)
     assert addon_utils.check("BlenderTool") == (False, True)
 
     from BlenderTool.export.export_config import BLENDER_TOOL_VERSION
@@ -117,6 +117,7 @@ def main():
         BLENDERTOOL_PT_lod,
         BLENDERTOOL_PT_unreal_export,
     )
+    from BlenderTool.ui.preferences import BLENDERTOOL_AddonPreferences
     from BlenderTool.version import ADDON_VERSION, ADDON_VERSION_STRING
 
     registered_classes = (
@@ -126,12 +127,14 @@ def main():
         BLENDERTOOL_PT_main_panel,
         BLENDERTOOL_PT_lod,
         BLENDERTOOL_PT_unreal_export,
+        BLENDERTOOL_AddonPreferences,
     )
 
-    assert ADDON_VERSION == (0, 13, 0)
-    assert ADDON_VERSION_STRING == "0.13.0"
-    assert BLENDER_TOOL_VERSION == "0.13.0"
+    assert ADDON_VERSION == (0, 14, 0)
+    assert ADDON_VERSION_STRING == "0.14.0"
+    assert BLENDER_TOOL_VERSION == "0.14.0"
     assert hasattr(bpy.types.Scene, "blender_tool")
+    assert BLENDERTOOL_AddonPreferences.bl_rna.properties["language"].default == "ENGLISH"
     assert get_asset_registry().ids() == BUILTIN_ASSET_IDS
     for registered_class in registered_classes:
         assert registered_class.is_registered, registered_class.__name__

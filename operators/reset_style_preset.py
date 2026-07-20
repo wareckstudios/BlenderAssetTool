@@ -7,14 +7,15 @@ from ..properties.tool_properties import (
     get_style_property_group,
 )
 from ..styles.style_config import STYLE_PRESETS
+from ..utils.localization import ENGLISH, log_exception, tr
 
 
 class BLENDERTOOL_OT_reset_style_preset(bpy.types.Operator):
     """Reset all editable style values to the selected preset."""
 
     bl_idname = "blendertool.reset_style_preset"
-    bl_label = "Reset Preset"
-    bl_description = "Stellt alle Style-Werte des ausgewählten Presets wieder her"
+    bl_label = tr("operator.reset_preset.label", ENGLISH)
+    bl_description = tr("operator.reset_preset.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -27,11 +28,13 @@ class BLENDERTOOL_OT_reset_style_preset(bpy.types.Operator):
         try:
             style_properties = get_style_property_group(context)
             apply_style_preset(style_properties)
-            preset_name = STYLE_PRESETS[style_properties.preset].name
+            preset_name = tr(
+                f"style.preset.{style_properties.preset.lower()}.label"
+            )
         except Exception as exc:
-            self.report({"ERROR"}, f"Style-Preset konnte nicht zurückgesetzt werden: {exc}")
+            log_exception("style preset reset", exc)
+            self.report({"ERROR"}, tr("error.reset_preset"))
             return {"CANCELLED"}
 
-        self.report({"INFO"}, f"Preset '{preset_name}' wurde zurückgesetzt.")
+        self.report({"INFO"}, tr("report.preset_reset", preset=preset_name))
         return {"FINISHED"}
-

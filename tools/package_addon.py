@@ -40,6 +40,7 @@ RUNTIME_DOCUMENTATION_FILES = (
     "docs/RELEASE_NOTES_0.11.0.md",
     "docs/RELEASE_NOTES_0.12.0.md",
     "docs/RELEASE_NOTES_0.13.0.md",
+    "docs/RELEASE_NOTES_0.14.0.md",
 )
 FIXED_ZIP_TIMESTAMP = (2020, 1, 1, 0, 0, 0)
 

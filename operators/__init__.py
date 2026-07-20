@@ -31,6 +31,7 @@ from .export_unreal_asset import (
     BLENDERTOOL_OT_export_selected_lamp_type,
 )
 from .lod import BLENDERTOOL_OT_generate_lods, BLENDERTOOL_OT_remove_lods
+from ..utils.localization import tr
 
 
 _CLASSES = (
@@ -63,3 +64,70 @@ def register():
 def unregister():
     for cls in reversed(_CLASSES):
         bpy.utils.unregister_class(cls)
+
+
+def refresh_localized_metadata(language):
+    """Update registered operator names and hover descriptions in place."""
+    simple = (
+        (BLENDERTOOL_OT_generate_test_asset, "operator.test_asset"),
+        (BLENDERTOOL_OT_generate_registered_asset, "operator.generate_asset"),
+        (BLENDERTOOL_OT_regenerate_registered_asset, "operator.regenerate_asset"),
+        (BLENDERTOOL_OT_delete_registered_asset, "operator.delete_asset"),
+        (BLENDERTOOL_OT_delete_generated_assets, "operator.delete_all"),
+        (BLENDERTOOL_OT_reset_style_preset, "operator.reset_preset"),
+        (BLENDERTOOL_OT_apply_material_tuning, "operator.apply_materials"),
+        (BLENDERTOOL_OT_reset_material_defaults, "operator.reset_materials"),
+        (BLENDERTOOL_OT_export_selected_lamp_type, "operator.export_selected"),
+        (BLENDERTOOL_OT_export_all_lamp_types, "operator.export_all"),
+        (BLENDERTOOL_OT_generate_lods, "operator.generate_lods"),
+        (BLENDERTOOL_OT_remove_lods, "operator.remove_lods"),
+    )
+    for operator, prefix in simple:
+        operator.bl_label = tr(f"{prefix}.label", language)
+        operator.bl_description = tr(f"{prefix}.description", language)
+
+    lamp_operators = (
+        (
+            BLENDERTOOL_OT_generate_classic_street_lamp,
+            "operator.generate_classic.label",
+            "operator.generate_lamp.description",
+            "Classic Street Lamp",
+        ),
+        (
+            BLENDERTOOL_OT_regenerate_classic_street_lamp,
+            "operator.regenerate_classic.label",
+            "operator.regenerate_lamp.description",
+            "Classic Street Lamp",
+        ),
+        (
+            BLENDERTOOL_OT_generate_bad_street_lamp,
+            "operator.generate_bad.label",
+            "operator.generate_lamp.description",
+            "Bad Street Lamp",
+        ),
+        (
+            BLENDERTOOL_OT_regenerate_bad_street_lamp,
+            "operator.regenerate_bad.label",
+            "operator.regenerate_lamp.description",
+            "Bad Street Lamp",
+        ),
+        (
+            BLENDERTOOL_OT_generate_rich_street_lamp,
+            "operator.generate_rich.label",
+            "operator.generate_lamp.description",
+            "Rich Street Lamp",
+        ),
+        (
+            BLENDERTOOL_OT_regenerate_rich_street_lamp,
+            "operator.regenerate_rich.label",
+            "operator.regenerate_lamp.description",
+            "Rich Street Lamp",
+        ),
+    )
+    for operator, label_key, description_key, asset_name in lamp_operators:
+        operator.bl_label = tr(label_key, language)
+        operator.bl_description = tr(
+            description_key,
+            language,
+            asset=asset_name,
+        )

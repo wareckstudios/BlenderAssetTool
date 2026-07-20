@@ -1,6 +1,6 @@
 # Generisches hybrides LOD-System
 
-Stand: BlenderTool 0.13.0, Blender 4.5.1 LTS.
+Stand: BlenderTool 0.14.0, Blender 4.5.1 LTS.
 
 ## Architektur und Stufen
 

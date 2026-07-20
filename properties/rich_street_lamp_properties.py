@@ -9,6 +9,7 @@ import bpy
 from bpy.props import FloatProperty, IntProperty
 
 from ..styles.style_config import SCENE_PROPERTY_NAME
+from ..utils.localization import ENGLISH, property_key, tr
 
 
 @dataclass(frozen=True)
@@ -159,17 +160,34 @@ def _spec(name):
     return RICH_STREET_LAMP_DIMENSION_SPECS[name]
 
 
-def _length_property(name):
+def _length_property(name, language=ENGLISH):
     spec = _spec(name)
     return FloatProperty(
-        name=spec.label,
-        description=spec.description,
+        name=tr(property_key("rich_street_lamp", name), language),
+        description=tr(
+            property_key("rich_street_lamp", name, "description"),
+            language,
+        ),
         min=spec.minimum,
         max=spec.maximum,
         default=spec.default,
         subtype="DISTANCE",
         unit="LENGTH",
         precision=3,
+    )
+
+
+def _integer_property(name, language=ENGLISH):
+    spec = _spec(name)
+    return IntProperty(
+        name=tr(property_key("rich_street_lamp", name), language),
+        description=tr(
+            property_key("rich_street_lamp", name, "description"),
+            language,
+        ),
+        min=int(spec.minimum),
+        max=int(spec.maximum),
+        default=int(spec.default),
     )
 
 
@@ -182,20 +200,8 @@ class BlenderToolRichStreetLampProperties(bpy.types.PropertyGroup):
     upper_pole_diameter: _length_property("upper_pole_diameter")
     base_width: _length_property("base_width")
     base_height: _length_property("base_height")
-    base_steps: IntProperty(
-        name=_spec("base_steps").label,
-        description=_spec("base_steps").description,
-        min=int(_spec("base_steps").minimum),
-        max=int(_spec("base_steps").maximum),
-        default=int(_spec("base_steps").default),
-    )
-    detail_ring_count: IntProperty(
-        name=_spec("detail_ring_count").label,
-        description=_spec("detail_ring_count").description,
-        min=int(_spec("detail_ring_count").minimum),
-        max=int(_spec("detail_ring_count").maximum),
-        default=int(_spec("detail_ring_count").default),
-    )
+    base_steps: _integer_property("base_steps")
+    detail_ring_count: _integer_property("detail_ring_count")
     arm_length: _length_property("arm_length")
     arm_thickness: _length_property("arm_thickness")
     arm_curvature: _length_property("arm_curvature")
@@ -205,13 +211,17 @@ class BlenderToolRichStreetLampProperties(bpy.types.PropertyGroup):
     lantern_depth: _length_property("lantern_depth")
     roof_overhang: _length_property("roof_overhang")
     glass_frame_thickness: _length_property("glass_frame_thickness")
-    pole_sides: IntProperty(
-        name=_spec("pole_sides").label,
-        description=_spec("pole_sides").description,
-        min=int(_spec("pole_sides").minimum),
-        max=int(_spec("pole_sides").maximum),
-        default=int(_spec("pole_sides").default),
-    )
+    pole_sides: _integer_property("pole_sides")
+
+
+def refresh_localized_metadata(language):
+    for name, spec in RICH_STREET_LAMP_DIMENSION_SPECS.items():
+        property_definition = (
+            _integer_property(name, language)
+            if spec.is_integer
+            else _length_property(name, language)
+        )
+        setattr(BlenderToolRichStreetLampProperties, name, property_definition)
 
 
 def get_rich_street_lamp_dimensions(context):

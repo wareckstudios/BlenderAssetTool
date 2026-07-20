@@ -6,14 +6,15 @@ from ..utils.collection_utils import (
 )
 
 import bpy
+from ..utils.localization import ENGLISH, log_exception, tr
 
 
 class BLENDERTOOL_OT_delete_generated_assets(bpy.types.Operator):
     """Delete all BlenderTool-managed objects from the generated collection."""
 
     bl_idname = "blendertool.delete_generated_assets"
-    bl_label = "Erzeugte Assets löschen"
-    bl_description = "Löscht alle von BlenderTool erzeugten Objekte"
+    bl_label = tr("operator.delete_all.label", ENGLISH)
+    bl_description = tr("operator.delete_all.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -24,12 +25,13 @@ class BLENDERTOOL_OT_delete_generated_assets(bpy.types.Operator):
         try:
             generated_objects = get_generated_objects()
             if not generated_objects:
-                self.report({"INFO"}, "Es sind keine BlenderTool-Objekte vorhanden.")
+                self.report({"INFO"}, tr("report.no_assets"))
                 return {"FINISHED"}
             count = remove_objects(generated_objects)
         except Exception as exc:
-            self.report({"ERROR"}, f"Objekte konnten nicht gelöscht werden: {exc}")
+            log_exception("delete all generated assets", exc)
+            self.report({"ERROR"}, tr("error.delete_all"))
             return {"CANCELLED"}
 
-        self.report({"INFO"}, f"{count} BlenderTool-Objekt(e) gelöscht.")
+        self.report({"INFO"}, tr("report.all_assets_deleted", count=count))
         return {"FINISHED"}

@@ -10,12 +10,13 @@ from ..properties.lod_properties import (
 from ..properties.tool_properties import get_selected_asset_id
 from .asset_lifecycle import _selected_instance_id
 from ..assets.registry import get_asset_registry
+from ..utils.localization import ENGLISH, log_exception, tr
 
 
 class BLENDERTOOL_OT_generate_lods(bpy.types.Operator):
     bl_idname = "blendertool.generate_lods"
-    bl_label = "Generate / Update LODs"
-    bl_description = "Erzeugt native oder kontrolliert reduzierte LODs transaktional"
+    bl_label = tr("operator.generate_lods.label", ENGLISH)
+    bl_description = tr("operator.generate_lods.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -32,22 +33,30 @@ class BLENDERTOOL_OT_generate_lods(bpy.types.Operator):
             )
         except Exception as exc:
             properties.last_status = "ERROR"
-            properties.last_summary = str(exc)
-            self.report({"ERROR"}, f"LOD generation failed: {exc}")
+            properties.last_summary = ""
+            log_exception("LOD generation", exc)
+            self.report({"ERROR"}, tr("error.lods.generate"))
             return {"CANCELLED"}
         properties.last_status = result.status
-        properties.last_summary = ", ".join(
-            f"{level.name}: {level.quality['result_triangles']} tris ({level.used_strategy})"
+        properties.last_summary = ";".join(
+            f"{level.name}|{level.quality['result_triangles']}|{level.used_strategy}"
             for level in result.levels
         )
-        self.report({"INFO"}, f"{len(result.levels)} LOD levels generated: {result.status}")
+        self.report(
+            {"INFO"},
+            tr(
+                "report.lods.generated",
+                count=len(result.levels),
+                status=result.status,
+            ),
+        )
         return {"FINISHED"}
 
 
 class BLENDERTOOL_OT_remove_lods(bpy.types.Operator):
     bl_idname = "blendertool.remove_lods"
-    bl_label = "Remove LODs"
-    bl_description = "Entfernt nur zusätzliche visuelle LOD-Stufen"
+    bl_label = tr("operator.remove_lods.label", ENGLISH)
+    bl_description = tr("operator.remove_lods.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -58,9 +67,10 @@ class BLENDERTOOL_OT_remove_lods(bpy.types.Operator):
             instance_id = _selected_instance_id(context, definition)
             removed = remove_lods(context, asset_id, instance_id=instance_id)
         except Exception as exc:
-            self.report({"ERROR"}, f"LOD cleanup failed: {exc}")
+            log_exception("LOD cleanup", exc)
+            self.report({"ERROR"}, tr("error.lods.remove"))
             return {"CANCELLED"}
-        properties.last_status = "Not generated"
+        properties.last_status = "NOT_GENERATED"
         properties.last_summary = ""
-        self.report({"INFO"}, f"Removed {removed} LOD object(s).")
+        self.report({"INFO"}, tr("report.lods.removed", count=removed))
         return {"FINISHED"}

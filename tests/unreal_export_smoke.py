@@ -581,7 +581,7 @@ def run_unreal_export_tests(settings):
         try:
             result = bpy.ops.blendertool.export_selected_lamp_type()
         except RuntimeError as exc:
-            assert "Exportordner existiert nicht" in str(exc)
+            assert "Export failed" in str(exc)
         else:
             assert result == {"CANCELLED"}
         assert not temporary_collection_names()

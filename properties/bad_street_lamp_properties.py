@@ -9,6 +9,7 @@ import bpy
 from bpy.props import FloatProperty, IntProperty
 
 from ..styles.style_config import SCENE_PROPERTY_NAME
+from ..utils.localization import ENGLISH, property_key, tr
 
 
 @dataclass(frozen=True)
@@ -140,17 +141,34 @@ def _spec(name):
     return BAD_STREET_LAMP_DIMENSION_SPECS[name]
 
 
-def _length_property(name):
+def _length_property(name, language=ENGLISH):
     spec = _spec(name)
     return FloatProperty(
-        name=spec.label,
-        description=spec.description,
+        name=tr(property_key("bad_street_lamp", name), language),
+        description=tr(
+            property_key("bad_street_lamp", name, "description"),
+            language,
+        ),
         min=spec.minimum,
         max=spec.maximum,
         default=spec.default,
         subtype="DISTANCE",
         unit="LENGTH",
         precision=3,
+    )
+
+
+def _integer_property(name, language=ENGLISH):
+    spec = _spec(name)
+    return IntProperty(
+        name=tr(property_key("bad_street_lamp", name), language),
+        description=tr(
+            property_key("bad_street_lamp", name, "description"),
+            language,
+        ),
+        min=int(spec.minimum),
+        max=int(spec.maximum),
+        default=int(spec.default),
     )
 
 
@@ -170,13 +188,17 @@ class BlenderToolBadStreetLampProperties(bpy.types.PropertyGroup):
     head_height: _length_property("head_height")
     glass_dome_length: _length_property("glass_dome_length")
     glass_dome_height: _length_property("glass_dome_height")
-    pole_sides: IntProperty(
-        name=_spec("pole_sides").label,
-        description=_spec("pole_sides").description,
-        min=int(_spec("pole_sides").minimum),
-        max=int(_spec("pole_sides").maximum),
-        default=int(_spec("pole_sides").default),
-    )
+    pole_sides: _integer_property("pole_sides")
+
+
+def refresh_localized_metadata(language):
+    for name, spec in BAD_STREET_LAMP_DIMENSION_SPECS.items():
+        property_definition = (
+            _integer_property(name, language)
+            if spec.is_integer
+            else _length_property(name, language)
+        )
+        setattr(BlenderToolBadStreetLampProperties, name, property_definition)
 
 
 def get_bad_street_lamp_dimensions(context):

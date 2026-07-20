@@ -16,6 +16,36 @@ from ..properties.tool_properties import (
     get_asset_id_for_asset_type,
     get_profile_identifier_for_asset_type,
 )
+from ..utils.localization import (
+    ENGLISH,
+    group_key,
+    property_key,
+    tr,
+)
+from .preferences import get_addon_preferences
+
+
+def _localized_lod_summary(summary):
+    """Render the stable stored LOD summary in the current UI language."""
+    if not summary or "|" not in summary:
+        return ""
+    localized = []
+    for entry in summary.split(";"):
+        try:
+            name, triangles, strategy = entry.split("|", 2)
+        except ValueError:
+            continue
+        strategy_key = f"lod.strategy.{strategy.lower()}.label"
+        strategy_label = tr(strategy_key)
+        localized.append(
+            tr(
+                "lod.summary.level",
+                name=name,
+                triangles=triangles,
+                strategy=strategy_label,
+            )
+        )
+    return ", ".join(localized)
 
 
 class BLENDERTOOL_PT_main_panel(bpy.types.Panel):
@@ -32,21 +62,39 @@ class BLENDERTOOL_PT_main_panel(bpy.types.Panel):
         scene = getattr(context, "scene", None)
         settings = getattr(scene, SCENE_PROPERTY_NAME, None)
 
+        preferences = get_addon_preferences(context)
+        if preferences is not None:
+            language_row = layout.row(align=True)
+            language_row.scale_y = 0.85
+            language_row.prop(
+                preferences,
+                "language",
+                text=tr("language.label"),
+            )
+
         if settings is None:
-            layout.label(text="Einstellungen nicht verfügbar", icon="ERROR")
+            layout.label(text=tr("notice.settings_unavailable"), icon="ERROR")
             return
 
-        layout.label(text="Werkzeuge")
+        layout.label(text=tr("section.tools"))
         actions = layout.column(align=True)
-        actions.operator("blendertool.generate_test_asset", icon="CUBE")
-        actions.operator("blendertool.delete_generated_assets", icon="TRASH")
+        actions.operator(
+            "blendertool.generate_test_asset",
+            text=tr("operator.test_asset.label"),
+            icon="CUBE",
+        )
+        actions.operator(
+            "blendertool.delete_generated_assets",
+            text=tr("operator.delete_all.label"),
+            icon="TRASH",
+        )
 
 
 class BLENDERTOOL_PT_style_settings(bpy.types.Panel):
     """Display generator-independent style controls as a collapsible section."""
 
     bl_idname = "BLENDERTOOL_PT_style_settings"
-    bl_label = "Style Settings"
+    bl_label = tr("panel.style", ENGLISH)
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "BlenderTool"
@@ -59,7 +107,7 @@ class BLENDERTOOL_PT_style_settings(bpy.types.Panel):
         settings = getattr(scene, SCENE_PROPERTY_NAME, None)
 
         if settings is None:
-            layout.label(text="Style-Einstellungen nicht verfügbar", icon="ERROR")
+            layout.label(text=tr("notice.style_unavailable"), icon="ERROR")
             return
 
         style = settings.style
@@ -67,40 +115,49 @@ class BLENDERTOOL_PT_style_settings(bpy.types.Panel):
         layout.use_property_decorate = False
 
         preset_box = layout.box()
-        preset_box.prop(style, "preset")
+        preset_box.prop(style, "preset", text=tr("field.preset"))
         if style.preset_modified:
             modified_row = preset_box.row()
             modified_row.alert = True
-            modified_row.label(text="Preset verändert", icon="INFO")
-        preset_box.operator("blendertool.reset_style_preset", icon="FILE_REFRESH")
+            modified_row.label(text=tr("notice.preset_modified"), icon="INFO")
+        preset_box.operator(
+            "blendertool.reset_style_preset",
+            text=tr("operator.reset_preset.label"),
+            icon="FILE_REFRESH",
+        )
 
         geometry_box = layout.box()
-        geometry_box.label(text="Form und Geometrie")
-        geometry_box.prop(style, "detail_level")
-        geometry_box.prop(style, "proportion_realism")
-        geometry_box.prop(style, "shape_exaggeration")
-        geometry_box.prop(style, "geometry_smoothness")
-        geometry_box.prop(style, "polygon_density")
+        geometry_box.label(text=tr("section.form_geometry"))
+        for name in (
+            "detail_level",
+            "proportion_realism",
+            "shape_exaggeration",
+            "geometry_smoothness",
+            "polygon_density",
+        ):
+            geometry_box.prop(style, name, text=tr(f"style.{name}.label"))
 
         edge_box = layout.box()
-        edge_box.label(text="Kanten")
-        edge_box.prop(style, "bevel_width")
-        edge_box.prop(style, "bevel_segments")
-        edge_box.prop(style, "edge_sharpness")
+        edge_box.label(text=tr("section.edges"))
+        for name in ("bevel_width", "bevel_segments", "edge_sharpness"):
+            edge_box.prop(style, name, text=tr(f"style.{name}.label"))
 
         surface_box = layout.box()
-        surface_box.label(text="Oberflächenbasis")
-        surface_box.prop(style, "base_saturation")
-        surface_box.prop(style, "surface_roughness")
-        surface_box.prop(style, "metallic_strength")
-        surface_box.prop(style, "wear_amount")
+        surface_box.label(text=tr("section.surface"))
+        for name in (
+            "base_saturation",
+            "surface_roughness",
+            "metallic_strength",
+            "wear_amount",
+        ):
+            surface_box.prop(style, name, text=tr(f"style.{name}.label"))
 
 
 class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
     """Display the selected registered asset and its parameters."""
 
     bl_idname = "BLENDERTOOL_PT_lamp_generator"
-    bl_label = "Asset Generator"
+    bl_label = tr("panel.asset_generator", ENGLISH)
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "BlenderTool"
@@ -113,12 +170,12 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
         settings = getattr(scene, SCENE_PROPERTY_NAME, None)
 
         if settings is None:
-            layout.label(text="Lampen-Einstellungen nicht verfügbar", icon="ERROR")
+            layout.label(text=tr("notice.asset_settings_unavailable"), icon="ERROR")
             return
 
         layout.use_property_split = True
         layout.use_property_decorate = False
-        layout.prop(settings, "lamp_asset_type", text="Asset Type")
+        layout.prop(settings, "lamp_asset_type", text=tr("field.asset_type"))
 
         try:
             definition = get_asset_registry().get_by_selection_identifier(
@@ -126,12 +183,11 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
             )
             parameters = getattr(settings, definition.ui.property_group_name)
         except (AttributeError, RuntimeError) as exc:
-            layout.label(text="Unbekannter Lampentyp", icon="ERROR")
-            layout.label(text=str(exc))
+            layout.label(text=tr("notice.unknown_asset"), icon="ERROR")
             return
 
         if len(definition.variants) > 1:
-            layout.prop(settings, "asset_variant", text="Variante")
+            layout.prop(settings, "asset_variant", text=tr("field.asset_variant"))
         try:
             active_variant = str(settings.asset_variant)
             definition.variant(active_variant)
@@ -148,21 +204,35 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
             if not group_parameters:
                 continue
             parameter_box = layout.box()
-            parameter_box.label(text=f"{definition.display_name} – {group.label}")
+            group_label = tr(group_key(definition.asset_id, group.identifier))
+            parameter_box.label(
+                text=tr(
+                    "asset.parameters_for",
+                    asset=definition.display_name,
+                    group=group_label,
+                )
+            )
             for parameter in group_parameters:
-                parameter_box.prop(parameters, parameter.name)
+                parameter_box.prop(
+                    parameters,
+                    parameter.name,
+                    text=tr(property_key(definition.asset_id, parameter.name)),
+                )
 
         actions = layout.column(align=True)
         generate = actions.operator(
             definition.ui.generate_operator,
+            text=tr("operator.generate_asset.label"),
             icon=definition.ui.icon,
         )
         regenerate = actions.operator(
             definition.ui.regenerate_operator,
+            text=tr("operator.regenerate_asset.label"),
             icon="FILE_REFRESH",
         )
         delete = actions.operator(
             "blendertool.delete_registered_asset",
+            text=tr("operator.delete_asset.label"),
             icon="TRASH",
         )
         delete.asset_id = definition.asset_id
@@ -172,10 +242,10 @@ class BLENDERTOOL_PT_lamp_generator(bpy.types.Panel):
             regenerate.asset_id = definition.asset_id
 
 class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
-    """Display constrained material controls for the selected lamp profile."""
+    """Display constrained material controls for the selected asset profile."""
 
     bl_idname = "BLENDERTOOL_PT_material_tuning"
-    bl_label = "Material Tuning"
+    bl_label = tr("panel.materials", ENGLISH)
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "BlenderTool"
@@ -188,7 +258,7 @@ class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
         scene = getattr(context, "scene", None)
         settings = getattr(scene, SCENE_PROPERTY_NAME, None)
         if settings is None:
-            layout.label(text="Material-Einstellungen nicht verfügbar", icon="ERROR")
+            layout.label(text=tr("notice.material_settings_unavailable"), icon="ERROR")
             return
 
         try:
@@ -204,7 +274,7 @@ class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
                 profile_identifier,
             )
         except (RuntimeError, ValueError) as exc:
-            layout.label(text=str(exc), icon="ERROR")
+            layout.label(text=tr("notice.material_settings_unavailable"), icon="ERROR")
             return
 
         layout.use_property_split = True
@@ -216,39 +286,50 @@ class BLENDERTOOL_PT_material_tuning(bpy.types.Panel):
             {"METAL_PRIMARY", "METAL_DECORATIVE", "PAINTED_METAL", "FASTENER"}
         ):
             metal_box = layout.box()
-            metal_box.label(text="Metall")
-            metal_box.prop(tuning, "metal_hue_shift")
-            metal_box.prop(tuning, "metal_brightness")
-            metal_box.prop(tuning, "roughness_offset")
-            metal_box.prop(tuning, "metallic_offset")
-            metal_box.prop(tuning, "surface_structure_strength")
+            metal_box.label(text=tr("section.metal"))
+            for name in (
+                "metal_hue_shift",
+                "metal_brightness",
+                "roughness_offset",
+                "metallic_offset",
+                "surface_structure_strength",
+            ):
+                metal_box.prop(tuning, name, text=tr(f"material.{name}.label"))
 
         if "WOOD" in material_roles:
             wood_box = layout.box()
-            wood_box.label(text="Holz")
-            wood_box.prop(tuning, "wood_brightness")
-            wood_box.prop(tuning, "wood_saturation")
-            wood_box.prop(tuning, "wood_roughness_offset")
-            wood_box.prop(tuning, "wood_grain_strength")
-            wood_box.prop(tuning, "wood_grain_scale")
-            wood_box.prop(tuning, "wood_bump_strength")
-            wood_box.prop(tuning, "wood_aging")
+            wood_box.label(text=tr("section.wood"))
+            for name in (
+                "wood_brightness",
+                "wood_saturation",
+                "wood_roughness_offset",
+                "wood_grain_strength",
+                "wood_grain_scale",
+                "wood_bump_strength",
+                "wood_aging",
+            ):
+                wood_box.prop(tuning, name, text=tr(f"material.{name}.label"))
 
         if material_roles.intersection({"GLASS", "LIGHT_SOURCE"}):
             glass_box = layout.box()
-            glass_box.label(text="Glas und Licht")
-            glass_box.prop(tuning, "glass_roughness_offset")
-            glass_box.prop(tuning, "glass_transmission_offset")
-            glass_box.prop(tuning, "light_color")
-            glass_box.prop(tuning, "emission_strength_scale")
+            glass_box.label(text=tr("section.glass_light"))
+            for name in (
+                "glass_roughness_offset",
+                "glass_transmission_offset",
+                "light_color",
+                "emission_strength_scale",
+            ):
+                glass_box.prop(tuning, name, text=tr(f"material.{name}.label"))
 
         actions = layout.column(align=True)
         actions.operator(
             "blendertool.apply_material_tuning",
+            text=tr("operator.apply_materials.label"),
             icon="CHECKMARK",
         )
         actions.operator(
             "blendertool.reset_material_defaults",
+            text=tr("operator.reset_materials.label"),
             icon="FILE_REFRESH",
         )
 
@@ -257,7 +338,7 @@ class BLENDERTOOL_PT_lod(bpy.types.Panel):
     """Display the minimal shared hybrid LOD configuration."""
 
     bl_idname = "BLENDERTOOL_PT_lod"
-    bl_label = "Level of Detail"
+    bl_label = tr("panel.lod", ENGLISH)
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "BlenderTool"
@@ -270,44 +351,64 @@ class BLENDERTOOL_PT_lod(bpy.types.Panel):
         settings = getattr(getattr(context, "scene", None), SCENE_PROPERTY_NAME, None)
         lod = getattr(settings, "lod", None)
         if lod is None:
-            layout.label(text="LOD settings unavailable", icon="ERROR")
+            layout.label(text=tr("notice.lod_settings_unavailable"), icon="ERROR")
             return
         layout.use_property_split = True
         layout.use_property_decorate = False
-        layout.prop(lod, "enabled")
+        layout.prop(lod, "enabled", text=tr("lod.enabled.label"))
         controls = layout.column()
         controls.enabled = lod.enabled
-        controls.prop(lod, "profile")
+        controls.prop(lod, "profile", text=tr("lod.profile.label"))
         for index in (1, 2, 3):
             box = controls.box()
             row = box.row(align=True)
-            row.prop(lod, f"lod{index}_enabled")
+            row.prop(lod, f"lod{index}_enabled", text=f"LOD{index}")
             strategy = box.row()
             strategy.enabled = bool(getattr(lod, f"lod{index}_enabled"))
-            strategy.prop(lod, f"lod{index}_strategy")
+            strategy.prop(
+                lod,
+                f"lod{index}_strategy",
+                text=tr("lod.strategy.label", index=index),
+            )
         try:
             definition = get_asset_registry().get_by_selection_identifier(
                 settings.lamp_asset_type
             )
             native = definition.create_generator().supported_native_lod_indices()
-            label = ", ".join(f"LOD{index}" for index in sorted(native)) or "none"
-            controls.label(text=f"Native levels: {label}", icon="INFO")
+            label = ", ".join(f"LOD{index}" for index in sorted(native)) or tr("lod.none")
+            controls.label(text=tr("lod.native_levels", levels=label), icon="INFO")
         except Exception as exc:
-            controls.label(text=str(exc), icon="ERROR")
+            controls.label(text=tr("notice.unknown_asset"), icon="ERROR")
         actions = controls.column(align=True)
-        actions.operator("blendertool.generate_lods", icon="MOD_DECIM")
-        actions.operator("blendertool.remove_lods", icon="TRASH")
+        actions.operator(
+            "blendertool.generate_lods",
+            text=tr("operator.generate_lods.label"),
+            icon="MOD_DECIM",
+        )
+        actions.operator(
+            "blendertool.remove_lods",
+            text=tr("operator.remove_lods.label"),
+            icon="TRASH",
+        )
         status = layout.box()
-        status.label(text=f"Status: {lod.last_status}")
-        if lod.last_summary:
-            status.label(text=lod.last_summary)
+        status_key = {
+            "NOT_GENERATED": "lod.status.not_generated",
+            "Not generated": "lod.status.not_generated",
+            "ERROR": "lod.status.error",
+            "PASS": "lod.status.pass",
+        }.get(lod.last_status)
+        status_value = tr(status_key) if status_key else lod.last_status
+        status.label(text=f"{tr('section.status')}: {status_value}")
+        summary = _localized_lod_summary(lod.last_summary)
+        if summary:
+            status.label(text=summary)
 
 
 class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
     """Display non-destructive FBX and manifest export controls."""
 
     bl_idname = "BLENDERTOOL_PT_unreal_export"
-    bl_label = "Unreal Export"
+    bl_label = tr("panel.export", ENGLISH)
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "BlenderTool"
@@ -321,29 +422,37 @@ class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
         settings = getattr(scene, SCENE_PROPERTY_NAME, None)
         export = getattr(settings, "unreal_export", None)
         if export is None:
-            layout.label(text="Unreal-Export nicht verfügbar", icon="ERROR")
+            layout.label(text=tr("notice.export_settings_unavailable"), icon="ERROR")
             return
 
         layout.use_property_split = True
         layout.use_property_decorate = False
-        layout.prop(export, "export_directory")
-        layout.prop(export, "export_mode")
+        layout.prop(export, "export_directory", text=tr("export.directory.label"))
+        layout.prop(export, "export_mode", text=tr("export.mode.label"))
 
         options = layout.box()
-        options.label(text="Export Preparation")
-        options.prop(export, "merge_components")
-        options.prop(export, "apply_modifiers")
+        options.label(text=tr("section.export_preparation"))
+        options.prop(export, "merge_components", text=tr("export.merge.label"))
+        options.prop(export, "apply_modifiers", text=tr("export.modifiers.label"))
         collision_row = options.row()
         collision_row.enabled = export.merge_components
-        collision_row.prop(export, "generate_simple_collision")
+        collision_row.prop(
+            export,
+            "generate_simple_collision",
+            text=tr("export.collision.label"),
+        )
         lod_row = options.row()
         lod_row.enabled = bool(getattr(settings.lod, "enabled", False))
-        lod_row.prop(export, "export_lods")
-        options.prop(export, "export_json_manifest")
-        options.prop(export, "overwrite_existing_files")
+        lod_row.prop(export, "export_lods", text=tr("export.lods.label"))
+        options.prop(export, "export_json_manifest", text=tr("export.manifest.label"))
+        options.prop(
+            export,
+            "overwrite_existing_files",
+            text=tr("export.overwrite.label"),
+        )
 
         preview = layout.box()
-        preview.label(text="Expected Output", icon="FILE")
+        preview.label(text=tr("section.expected_output"), icon="FILE")
         if export.export_mode == EXPORT_MODE_ALL:
             for definition in get_asset_registry().all():
                 if not definition.supports("unreal_fbx_export"):
@@ -363,14 +472,31 @@ class BLENDERTOOL_PT_unreal_export(bpy.types.Panel):
                 if export.export_json_manifest:
                     preview.label(text=spec.manifest_filename, icon="DOT")
             except (RuntimeError, ValueError) as exc:
-                preview.label(text=str(exc), icon="ERROR")
+                preview.label(text=tr("notice.unknown_asset"), icon="ERROR")
 
         actions = layout.column(align=True)
         actions.operator(
             "blendertool.export_selected_lamp_type",
+            text=tr("operator.export_selected.label"),
             icon="EXPORT",
         )
         actions.operator(
             "blendertool.export_all_lamp_types",
+            text=tr("operator.export_all.label"),
             icon="EXPORT",
         )
+
+
+_PANEL_LABEL_KEYS = {
+    BLENDERTOOL_PT_style_settings: "panel.style",
+    BLENDERTOOL_PT_lamp_generator: "panel.asset_generator",
+    BLENDERTOOL_PT_material_tuning: "panel.materials",
+    BLENDERTOOL_PT_lod: "panel.lod",
+    BLENDERTOOL_PT_unreal_export: "panel.export",
+}
+
+
+def refresh_localized_metadata(language):
+    """Update registered panel headers without re-registering classes."""
+    for panel, key in _PANEL_LABEL_KEYS.items():
+        panel.bl_label = tr(key, language)

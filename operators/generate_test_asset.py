@@ -3,6 +3,7 @@
 import bpy
 
 from ..generators.base_generator import BaseGenerator
+from ..utils.localization import ENGLISH, log_exception, tr
 
 
 TEST_OBJECT_NAME = "BlenderTool_TestCube"
@@ -76,8 +77,8 @@ class BLENDERTOOL_OT_generate_test_asset(bpy.types.Operator):
     """Create a tagged cube in the BlenderTool generated collection."""
 
     bl_idname = "blendertool.generate_test_asset"
-    bl_label = "Testwürfel erzeugen"
-    bl_description = "Erzeugt einen einfachen Testwürfel"
+    bl_label = tr("operator.test_asset.label", ENGLISH)
+    bl_description = tr("operator.test_asset.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -88,8 +89,9 @@ class BLENDERTOOL_OT_generate_test_asset(bpy.types.Operator):
         try:
             obj = TestCubeGenerator().generate(context)
         except Exception as exc:
-            self.report({"ERROR"}, f"Testwürfel konnte nicht erzeugt werden: {exc}")
+            log_exception("test cube generation", exc)
+            self.report({"ERROR"}, tr("error.test_asset"))
             return {"CANCELLED"}
 
-        self.report({"INFO"}, f"{obj.name} wurde erzeugt.")
+        self.report({"INFO"}, tr("report.test_asset.generated", name=obj.name))
         return {"FINISHED"}

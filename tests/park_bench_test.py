@@ -169,7 +169,7 @@ def _assert_registration_and_defaults(settings):
     assert definition.merge_strategy.supports_component_export
     assert definition.merge_strategy.supports_merged_export
     assert definition.export_behavior.asset_name == "SM_ParkBench"
-    assert definition.generator_version == "0.13.0"
+    assert definition.generator_version == "0.14.0"
 
     settings.lamp_asset_type = PARK_BENCH_ASSET_TYPE
     settings.asset_variant = SLATTED_BACK_VARIANT
@@ -592,7 +592,7 @@ def _assert_exports_and_manifest(settings):
         assert manifest["asset_category"] == "Street Furniture"
         assert manifest["asset_variant"] == SLATTED_BACK_VARIANT
         assert manifest["instance_id"] == instance_id
-        assert manifest["generator_version"] == "0.13.0"
+        assert manifest["generator_version"] == "0.14.0"
         assert abs(manifest["parameters"]["total_width"] - 1.8) < 1e-6
         assert abs(manifest["parameters"]["seat_height"] - 0.45) < 1e-6
         assert abs(manifest["parameters"]["seat_depth"] - 0.45) < 1e-6

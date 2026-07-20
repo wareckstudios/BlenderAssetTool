@@ -9,6 +9,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty
 
 from ..styles.style_config import SCENE_PROPERTY_NAME
+from ..utils.localization import ENGLISH, property_key, tr
 
 
 SLATTED_BACK_VARIANT = "slatted_back"
@@ -254,11 +255,14 @@ def _spec(name):
     return PARK_BENCH_PARAMETER_SPECS[name]
 
 
-def _float_property(name):
+def _float_property(name, language=ENGLISH):
     spec = _spec(name)
     return FloatProperty(
-        name=spec.label,
-        description=spec.description,
+        name=tr(property_key("park_bench", name), language),
+        description=tr(
+            property_key("park_bench", name, "description"),
+            language,
+        ),
         min=float(spec.minimum),
         max=float(spec.maximum),
         default=float(spec.default),
@@ -268,22 +272,28 @@ def _float_property(name):
     )
 
 
-def _integer_property(name):
+def _integer_property(name, language=ENGLISH):
     spec = _spec(name)
     return IntProperty(
-        name=spec.label,
-        description=spec.description,
+        name=tr(property_key("park_bench", name), language),
+        description=tr(
+            property_key("park_bench", name, "description"),
+            language,
+        ),
         min=int(spec.minimum),
         max=int(spec.maximum),
         default=int(spec.default),
     )
 
 
-def _boolean_property(name):
+def _boolean_property(name, language=ENGLISH):
     spec = _spec(name)
     return BoolProperty(
-        name=spec.label,
-        description=spec.description,
+        name=tr(property_key("park_bench", name), language),
+        description=tr(
+            property_key("park_bench", name, "description"),
+            language,
+        ),
         default=bool(spec.default),
     )
 
@@ -305,6 +315,20 @@ class BlenderToolParkBenchProperties(bpy.types.PropertyGroup):
     fasteners: _boolean_property("fasteners")
 
 
+def refresh_localized_metadata(language):
+    factories = {
+        "FLOAT": _float_property,
+        "INTEGER": _integer_property,
+        "BOOLEAN": _boolean_property,
+    }
+    for name, spec in PARK_BENCH_PARAMETER_SPECS.items():
+        setattr(
+            BlenderToolParkBenchProperties,
+            name,
+            factories[spec.data_type](name, language),
+        )
+
+
 def get_park_bench_parameters(context):
     """Return the detached park-bench parameter snapshot for generation."""
     scene = getattr(context, "scene", None)
@@ -315,4 +339,3 @@ def get_park_bench_parameters(context):
     if properties is None:
         raise RuntimeError("Park-bench settings are not registered.")
     return ParkBenchParameters.from_properties(properties)
-

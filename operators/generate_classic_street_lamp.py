@@ -8,12 +8,17 @@ from .asset_lifecycle import (
     generate_registered_asset,
     regenerate_registered_asset,
 )
+from ..utils.localization import ENGLISH, log_exception, tr
 
 
 class BLENDERTOOL_OT_generate_classic_street_lamp(bpy.types.Operator):
     bl_idname = "blendertool.generate_classic_street_lamp"
-    bl_label = "Generate Classic Street Lamp"
-    bl_description = "Erzeugt eine neue Classic Street Lamp am Weltursprung"
+    bl_label = tr("operator.generate_classic.label", ENGLISH)
+    bl_description = tr(
+        "operator.generate_lamp.description",
+        ENGLISH,
+        asset="Classic Street Lamp",
+    )
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -24,17 +29,25 @@ class BLENDERTOOL_OT_generate_classic_street_lamp(bpy.types.Operator):
         try:
             root = generate_registered_asset(context, CLASSIC_STREET_LAMP_ID)
         except Exception as exc:
-            self.report({"ERROR"}, f"Classic Street Lamp konnte nicht erzeugt werden: {exc}")
+            log_exception("Classic Street Lamp generation", exc)
+            self.report({"ERROR"}, tr("error.generate"))
             return {"CANCELLED"}
         part_count = int(root.get("blender_tool_part_count", 0))
-        self.report({"INFO"}, f"Classic Street Lamp mit {part_count} Teilen erzeugt.")
+        self.report(
+            {"INFO"},
+            tr("report.asset.generated", name="Classic Street Lamp", count=part_count),
+        )
         return {"FINISHED"}
 
 
 class BLENDERTOOL_OT_regenerate_classic_street_lamp(bpy.types.Operator):
     bl_idname = "blendertool.regenerate_classic_street_lamp"
-    bl_label = "Regenerate Classic Street Lamp"
-    bl_description = "Ersetzt die ausgewählte oder einzige Classic Street Lamp"
+    bl_label = tr("operator.regenerate_classic.label", ENGLISH)
+    bl_description = tr(
+        "operator.regenerate_lamp.description",
+        ENGLISH,
+        asset="Classic Street Lamp",
+    )
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -47,7 +60,11 @@ class BLENDERTOOL_OT_regenerate_classic_street_lamp(bpy.types.Operator):
                 context, CLASSIC_STREET_LAMP_ID
             )
         except Exception as exc:
-            self.report({"ERROR"}, f"Classic Street Lamp konnte nicht neu erzeugt werden: {exc}")
+            log_exception("Classic Street Lamp regeneration", exc)
+            self.report({"ERROR"}, tr("error.regenerate"))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"Classic Street Lamp neu erzeugt; {removed_count} alte Objekte ersetzt.")
+        self.report(
+            {"INFO"},
+            tr("report.asset.regenerated", count=removed_count),
+        )
         return {"FINISHED"}

@@ -18,14 +18,17 @@ from ..styles.style_config import (
 from .material_tuning_properties import BlenderToolMaterialTuningProperties
 from .export_properties import BlenderToolUnrealExportProperties
 from .lod_properties import BlenderToolLODProperties
+from ..utils.localization import (
+    ENGLISH,
+    get_language,
+    tr,
+    variant_key,
+)
 
 
 _PRESET_UPDATE_GUARD = "_blendertool_applying_style_preset"
 _DEFAULT_CONFIG = get_preset_config(DEFAULT_STYLE_PRESET)
-_PRESET_ITEMS = tuple(
-    (preset.identifier, preset.name, preset.description)
-    for preset in STYLE_PRESETS.values()
-)
+_PRESET_ITEMS_CACHE = ()
 
 CLASSIC_STREET_LAMP_ASSET_TYPE = "CLASSIC_STREET_LAMP"
 BAD_STREET_LAMP_ASSET_TYPE = "BAD_STREET_LAMP"
@@ -38,11 +41,16 @@ _ASSET_VARIANT_ITEMS_CACHE = ()
 def _registered_asset_type_items(_self, _context):
     """Build the selector from registered definitions and retain its strings."""
     global _ASSET_TYPE_ITEMS_CACHE
+    language = get_language(_context)
     _ASSET_TYPE_ITEMS_CACHE = tuple(
         (
             definition.ui.selection_identifier,
             definition.display_name,
-            f"Zeigt Parameter und Aktionen für {definition.display_name}",
+            tr(
+                "asset.select.description",
+                language,
+                asset=definition.display_name,
+            ),
         )
         for definition in get_asset_registry().all()
     )
@@ -53,19 +61,52 @@ def _registered_asset_variant_items(settings, _context):
     """Build variant choices for the currently selected registered asset."""
     global _ASSET_VARIANT_ITEMS_CACHE
     definitions = get_asset_registry().all()
+    language = get_language(_context)
     if not definitions:
-        _ASSET_VARIANT_ITEMS_CACHE = (("default", "Standard", ""),)
+        _ASSET_VARIANT_ITEMS_CACHE = (
+            ("default", tr("asset.variant.default.label", language), ""),
+        )
         return _ASSET_VARIANT_ITEMS_CACHE
     selection = getattr(settings, "lamp_asset_type", "")
     try:
         definition = get_asset_registry().get_by_selection_identifier(selection)
     except RuntimeError:
         definition = definitions[0]
-    _ASSET_VARIANT_ITEMS_CACHE = tuple(
-        (variant.identifier, variant.label, variant.description)
-        for variant in definition.variants
-    )
+    items = []
+    for variant in definition.variants:
+        if variant.identifier == "default":
+            label = tr("asset.variant.default.label", language)
+            description = ""
+        else:
+            label = tr(
+                variant_key(definition.asset_id, variant.identifier),
+                language,
+            )
+            description = tr(
+                variant_key(
+                    definition.asset_id,
+                    variant.identifier,
+                    "description",
+                ),
+                language,
+            )
+        items.append((variant.identifier, label, description))
+    _ASSET_VARIANT_ITEMS_CACHE = tuple(items)
     return _ASSET_VARIANT_ITEMS_CACHE
+
+
+def _style_preset_items(_style, context):
+    global _PRESET_ITEMS_CACHE
+    language = get_language(context)
+    _PRESET_ITEMS_CACHE = tuple(
+        (
+            identifier,
+            tr(f"style.preset.{identifier.lower()}.label", language),
+            tr(f"style.preset.{identifier.lower()}.description", language),
+        )
+        for identifier in STYLE_PRESETS
+    )
+    return _PRESET_ITEMS_CACHE
 
 
 class _SelectionProfileMapping(Mapping):
@@ -128,130 +169,74 @@ def _spec(name):
     return STYLE_PARAMETER_SPECS[name]
 
 
+def _preset_property(language=ENGLISH, *, dynamic_enum=False):
+    return EnumProperty(
+        name=tr("field.preset", language),
+        description=tr("field.preset.description", language),
+        items=_style_preset_items if dynamic_enum else _style_preset_items(None, None),
+        **({} if dynamic_enum else {"default": DEFAULT_STYLE_PRESET}),
+        update=_apply_selected_preset,
+    )
+
+
+def _style_parameter_property(name, language=ENGLISH):
+    spec = _spec(name)
+    common = {
+        "name": tr(f"style.{name}.label", language),
+        "description": tr(f"style.{name}.description", language),
+        "min": spec.minimum,
+        "max": spec.maximum,
+        "default": getattr(_DEFAULT_CONFIG, name),
+        "update": _mark_preset_modified,
+    }
+    if spec.is_integer:
+        common["min"] = int(common["min"])
+        common["max"] = int(common["max"])
+        common["default"] = int(common["default"])
+        return IntProperty(**common)
+    subtype = {
+        "detail_level": "FACTOR",
+        "proportion_realism": "FACTOR",
+        "shape_exaggeration": "FACTOR",
+        "bevel_width": "DISTANCE",
+        "geometry_smoothness": "FACTOR",
+        "polygon_density": "FACTOR",
+        "edge_sharpness": "FACTOR",
+        "surface_roughness": "FACTOR",
+        "metallic_strength": "FACTOR",
+        "wear_amount": "FACTOR",
+    }.get(name)
+    if subtype:
+        common["subtype"] = subtype
+    if name == "bevel_width":
+        common["precision"] = 3
+    elif name == "base_saturation":
+        common["precision"] = 2
+    return FloatProperty(**common)
+
+
 class BlenderToolStyleProperties(bpy.types.PropertyGroup):
     """Editable Blender storage for the shared style configuration."""
 
-    preset: EnumProperty(
-        name="Preset",
-        description="Wendet ein gemeinsames Style-Profil auf alle Werte an",
-        items=_PRESET_ITEMS,
-        default=DEFAULT_STYLE_PRESET,
-        update=_apply_selected_preset,
-    )
+    preset: _preset_property()
     preset_modified: BoolProperty(
-        name="Preset verändert",
-        description="Mindestens ein Style-Wert weicht vom gewählten Preset ab",
+        name=tr("field.preset_modified", ENGLISH),
+        description=tr("field.preset_modified.description", ENGLISH),
         default=False,
         options={"HIDDEN"},
     )
-    detail_level: FloatProperty(
-        name=_spec("detail_level").label,
-        description=_spec("detail_level").description,
-        min=_spec("detail_level").minimum,
-        max=_spec("detail_level").maximum,
-        default=_DEFAULT_CONFIG.detail_level,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    proportion_realism: FloatProperty(
-        name=_spec("proportion_realism").label,
-        description=_spec("proportion_realism").description,
-        min=_spec("proportion_realism").minimum,
-        max=_spec("proportion_realism").maximum,
-        default=_DEFAULT_CONFIG.proportion_realism,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    shape_exaggeration: FloatProperty(
-        name=_spec("shape_exaggeration").label,
-        description=_spec("shape_exaggeration").description,
-        min=_spec("shape_exaggeration").minimum,
-        max=_spec("shape_exaggeration").maximum,
-        default=_DEFAULT_CONFIG.shape_exaggeration,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    bevel_width: FloatProperty(
-        name=_spec("bevel_width").label,
-        description=_spec("bevel_width").description,
-        min=_spec("bevel_width").minimum,
-        max=_spec("bevel_width").maximum,
-        default=_DEFAULT_CONFIG.bevel_width,
-        subtype="DISTANCE",
-        precision=3,
-        update=_mark_preset_modified,
-    )
-    bevel_segments: IntProperty(
-        name=_spec("bevel_segments").label,
-        description=_spec("bevel_segments").description,
-        min=int(_spec("bevel_segments").minimum),
-        max=int(_spec("bevel_segments").maximum),
-        default=_DEFAULT_CONFIG.bevel_segments,
-        update=_mark_preset_modified,
-    )
-    geometry_smoothness: FloatProperty(
-        name=_spec("geometry_smoothness").label,
-        description=_spec("geometry_smoothness").description,
-        min=_spec("geometry_smoothness").minimum,
-        max=_spec("geometry_smoothness").maximum,
-        default=_DEFAULT_CONFIG.geometry_smoothness,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    polygon_density: FloatProperty(
-        name=_spec("polygon_density").label,
-        description=_spec("polygon_density").description,
-        min=_spec("polygon_density").minimum,
-        max=_spec("polygon_density").maximum,
-        default=_DEFAULT_CONFIG.polygon_density,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    edge_sharpness: FloatProperty(
-        name=_spec("edge_sharpness").label,
-        description=_spec("edge_sharpness").description,
-        min=_spec("edge_sharpness").minimum,
-        max=_spec("edge_sharpness").maximum,
-        default=_DEFAULT_CONFIG.edge_sharpness,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    base_saturation: FloatProperty(
-        name=_spec("base_saturation").label,
-        description=_spec("base_saturation").description,
-        min=_spec("base_saturation").minimum,
-        max=_spec("base_saturation").maximum,
-        default=_DEFAULT_CONFIG.base_saturation,
-        precision=2,
-        update=_mark_preset_modified,
-    )
-    surface_roughness: FloatProperty(
-        name=_spec("surface_roughness").label,
-        description=_spec("surface_roughness").description,
-        min=_spec("surface_roughness").minimum,
-        max=_spec("surface_roughness").maximum,
-        default=_DEFAULT_CONFIG.surface_roughness,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    metallic_strength: FloatProperty(
-        name=_spec("metallic_strength").label,
-        description=_spec("metallic_strength").description,
-        min=_spec("metallic_strength").minimum,
-        max=_spec("metallic_strength").maximum,
-        default=_DEFAULT_CONFIG.metallic_strength,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
-    wear_amount: FloatProperty(
-        name=_spec("wear_amount").label,
-        description=_spec("wear_amount").description,
-        min=_spec("wear_amount").minimum,
-        max=_spec("wear_amount").maximum,
-        default=_DEFAULT_CONFIG.wear_amount,
-        subtype="FACTOR",
-        update=_mark_preset_modified,
-    )
+    detail_level: _style_parameter_property("detail_level")
+    proportion_realism: _style_parameter_property("proportion_realism")
+    shape_exaggeration: _style_parameter_property("shape_exaggeration")
+    bevel_width: _style_parameter_property("bevel_width")
+    bevel_segments: _style_parameter_property("bevel_segments")
+    geometry_smoothness: _style_parameter_property("geometry_smoothness")
+    polygon_density: _style_parameter_property("polygon_density")
+    edge_sharpness: _style_parameter_property("edge_sharpness")
+    base_saturation: _style_parameter_property("base_saturation")
+    surface_roughness: _style_parameter_property("surface_roughness")
+    metallic_strength: _style_parameter_property("metallic_strength")
+    wear_amount: _style_parameter_property("wear_amount")
 
 
 class BlenderToolProperties(bpy.types.PropertyGroup):
@@ -259,13 +244,13 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
 
     style: PointerProperty(type=BlenderToolStyleProperties)
     lamp_asset_type: EnumProperty(
-        name="Lampentyp",
-        description="Wählt den zu konfigurierenden Asset-Generator",
+        name=tr("field.asset_type", ENGLISH),
+        description=tr("field.asset_type.description", ENGLISH),
         items=_registered_asset_type_items,
     )
     asset_variant: EnumProperty(
-        name="Variante",
-        description="Wählt die Konstruktionsvariante des registrierten Assets",
+        name=tr("field.asset_variant", ENGLISH),
+        description=tr("field.asset_variant.description", ENGLISH),
         items=_registered_asset_variant_items,
     )
     unreal_export: PointerProperty(type=BlenderToolUnrealExportProperties)
@@ -299,7 +284,7 @@ def get_profile_identifier_for_asset_type(asset_type):
         definition = get_asset_registry().get_by_selection_identifier(asset_type)
         return definition.material_profile_id
     except RuntimeError as exc:
-        raise ValueError(f"Unknown lamp asset type: {asset_type}") from exc
+        raise ValueError(f"Unknown asset type: {asset_type}") from exc
 
 
 def get_asset_id_for_asset_type(asset_type):
@@ -307,11 +292,11 @@ def get_asset_id_for_asset_type(asset_type):
     try:
         return get_asset_registry().get_by_selection_identifier(asset_type).asset_id
     except RuntimeError as exc:
-        raise ValueError(f"Unknown lamp asset type: {asset_type}") from exc
+        raise ValueError(f"Unknown asset type: {asset_type}") from exc
 
 
 def get_selected_profile_identifier(context):
-    """Return the profile identifier selected in the lamp UI."""
+    """Return the profile identifier selected in the asset UI."""
     settings = get_tool_properties(context)
     return get_profile_identifier_for_asset_type(settings.lamp_asset_type)
 
@@ -351,14 +336,14 @@ def register():
     annotations = BlenderToolProperties.__annotations__
     asset_items = _registered_asset_type_items(None, None)
     annotations["lamp_asset_type"] = EnumProperty(
-        name="Lampentyp",
-        description="Wählt den zu konfigurierenden Asset-Generator",
+        name=tr("field.asset_type", ENGLISH),
+        description=tr("field.asset_type.description", ENGLISH),
         items=asset_items,
         default=asset_items[0][0],
     )
     annotations["asset_variant"] = EnumProperty(
-        name="Variante",
-        description="Wählt die Konstruktionsvariante des registrierten Assets",
+        name=tr("field.asset_variant", ENGLISH),
+        description=tr("field.asset_variant.description", ENGLISH),
         items=_registered_asset_variant_items,
     )
     asset_property_classes = []
@@ -401,6 +386,66 @@ def register():
             annotations.pop(name, None)
         _DYNAMIC_POINTER_NAMES.clear()
         raise
+
+
+def refresh_localized_metadata(language):
+    """Refresh every registered property label and tooltip in place."""
+    if not _REGISTERED_CLASSES:
+        return
+
+    BlenderToolStyleProperties.preset = _preset_property(
+        language,
+        dynamic_enum=False,
+    )
+    BlenderToolStyleProperties.preset_modified = BoolProperty(
+        name=tr("field.preset_modified", language),
+        description=tr("field.preset_modified.description", language),
+        default=False,
+        options={"HIDDEN"},
+    )
+    for name in STYLE_PARAMETER_NAMES:
+        setattr(
+            BlenderToolStyleProperties,
+            name,
+            _style_parameter_property(name, language),
+        )
+
+    asset_items = _registered_asset_type_items(None, None)
+    BlenderToolProperties.lamp_asset_type = EnumProperty(
+        name=tr("field.asset_type", language),
+        description=tr("field.asset_type.description", language),
+        items=asset_items,
+    )
+    BlenderToolProperties.asset_variant = EnumProperty(
+        name=tr("field.asset_variant", language),
+        description=tr("field.asset_variant.description", language),
+        items=_registered_asset_variant_items,
+    )
+
+    from . import (
+        bad_street_lamp_properties,
+        classic_street_lamp_properties,
+        park_bench_properties,
+        public_trash_can_properties,
+        rich_street_lamp_properties,
+    )
+    from .export_properties import refresh_localized_metadata as refresh_export
+    from .lod_properties import refresh_localized_metadata as refresh_lod
+    from .material_tuning_properties import (
+        refresh_localized_metadata as refresh_materials,
+    )
+
+    for module in (
+        classic_street_lamp_properties,
+        bad_street_lamp_properties,
+        rich_street_lamp_properties,
+        park_bench_properties,
+        public_trash_can_properties,
+    ):
+        module.refresh_localized_metadata(language)
+    refresh_materials(language)
+    refresh_lod(language)
+    refresh_export(language)
 
 
 def unregister():

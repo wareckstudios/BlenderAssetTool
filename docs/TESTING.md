@@ -1,4 +1,4 @@
-# BlenderTool 0.13 – Test- und Releaseablauf
+# BlenderTool 0.14 – Test- und Releaseablauf
 
 Alle Blender-Tests werden aus dem Repository-Root mit Blender 4.5.1 LTS
 ausgeführt. `--python-exit-code 1` macht Assertions und unbehandelte Fehler für
@@ -33,7 +33,18 @@ CI sichtbar.
 & "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
   --background --factory-startup --python-exit-code 1 `
   --python tests/lod_system_test.py
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" `
+  --background --factory-startup --python-exit-code 1 `
+  --python tests/localization_test.py
 ```
+
+Der Lokalisierungstest prüft Englisch als stabilen Default, vollständige
+ENGLISH/GERMAN-Kataloge, englischen Fallback, unbekannte Schlüssel,
+ENGLISH → GERMAN → ENGLISH ohne Neustart, lokalisierte RNA-Metadaten und
+generische Exportbegriffe. Scene-, Generator-, Material-, LOD- und
+Exporteinstellungen sowie Namen, Rollen, Slots, Dateinamen und Manifestdaten
+müssen vor und nach dem Sprachwechsel identisch bleiben.
 
 Der Parkbanktest deckt Registrierung, Defaults, beide Varianten mit allen drei
 Styles, Style-Namensunabhängigkeit, integrierte Armlehnen-/Seitenrahmen,
@@ -81,7 +92,12 @@ Assets weist der Reimport zusätzlich eine versehentliche Deckelfläche über de
 
 & "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
   tests/zip_installation_test.py `
-  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.13.0.zip `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip `
+  --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
+
+& "C:/Program Files/Blender Foundation/Blender 4.5/4.5/python/bin/python.exe" `
+  tests/language_persistence_test.py `
+  --zip D:/Programmierung/BlenderTool-dist/BlenderTool-0.14.0.zip `
   --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 ```
 
@@ -90,3 +106,9 @@ SHA-256 beider Archive verglichen. Der Installationstest verwendet getrennte
 temporäre Blender-Pfade, prüft Discovery, Enable, installierte Backless- und
 Public-Trash-Can-Generierung, Disable und Entfernung und löscht das Testprofil
 im `finally`-Pfad.
+
+Der Persistenztest verwendet dasselbe isolierte Profil in zwei echten
+Blender-Prozessen: Die erste Sitzung speichert `GERMAN` in den
+`AddonPreferences`, die zweite Sitzung bestätigt automatische Reaktivierung,
+deutsche Panel-/Property-Metadaten und den unmittelbaren Rückwechsel zu
+Englisch. Anschließend wird das vollständige Testprofil entfernt.

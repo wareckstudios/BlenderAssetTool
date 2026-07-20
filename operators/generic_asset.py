@@ -5,6 +5,7 @@ from bpy.props import StringProperty
 
 from ..assets.registry import get_asset_registry
 from ..properties.tool_properties import get_selected_asset_variant
+from ..utils.localization import ENGLISH, log_exception, tr
 
 from .asset_lifecycle import (
     delete_registered_asset,
@@ -15,8 +16,8 @@ from .asset_lifecycle import (
 
 class BLENDERTOOL_OT_generate_registered_asset(bpy.types.Operator):
     bl_idname = "blendertool.generate_registered_asset"
-    bl_label = "Generate Asset"
-    bl_description = "Erzeugt den registrierten Asset-Typ"
+    bl_label = tr("operator.generate_asset.label", ENGLISH)
+    bl_description = tr("operator.generate_asset.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     asset_id: StringProperty(options={"HIDDEN"})
@@ -30,19 +31,24 @@ class BLENDERTOOL_OT_generate_registered_asset(bpy.types.Operator):
                 variant=variant,
             )
         except Exception as exc:
-            self.report({"ERROR"}, f"Asset konnte nicht erzeugt werden: {exc}")
+            log_exception("asset generation", exc)
+            self.report({"ERROR"}, tr("error.generate"))
             return {"CANCELLED"}
         self.report(
             {"INFO"},
-            f"{root.name} mit {int(root.get('blender_tool_part_count', 0))} Teilen erzeugt.",
+            tr(
+                "report.asset.generated",
+                name=root.name,
+                count=int(root.get("blender_tool_part_count", 0)),
+            ),
         )
         return {"FINISHED"}
 
 
 class BLENDERTOOL_OT_regenerate_registered_asset(bpy.types.Operator):
     bl_idname = "blendertool.regenerate_registered_asset"
-    bl_label = "Regenerate Asset"
-    bl_description = "Regeneriert die ausgewählte oder einzige Asset-Instanz"
+    bl_label = tr("operator.regenerate_asset.label", ENGLISH)
+    bl_description = tr("operator.regenerate_asset.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     asset_id: StringProperty(options={"HIDDEN"})
@@ -51,16 +57,17 @@ class BLENDERTOOL_OT_regenerate_registered_asset(bpy.types.Operator):
         try:
             _root, removed = regenerate_registered_asset(context, self.asset_id)
         except Exception as exc:
-            self.report({"ERROR"}, f"Asset konnte nicht regeneriert werden: {exc}")
+            log_exception("asset regeneration", exc)
+            self.report({"ERROR"}, tr("error.regenerate"))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"Asset regeneriert; {removed} alte Objekte ersetzt.")
+        self.report({"INFO"}, tr("report.asset.regenerated", count=removed))
         return {"FINISHED"}
 
 
 class BLENDERTOOL_OT_delete_registered_asset(bpy.types.Operator):
     bl_idname = "blendertool.delete_registered_asset"
-    bl_label = "Delete Asset"
-    bl_description = "Löscht die ausgewählte oder einzige Asset-Instanz"
+    bl_label = tr("operator.delete_asset.label", ENGLISH)
+    bl_description = tr("operator.delete_asset.description", ENGLISH)
     bl_options = {"REGISTER", "UNDO"}
 
     asset_id: StringProperty(options={"HIDDEN"})
@@ -77,7 +84,8 @@ class BLENDERTOOL_OT_delete_registered_asset(bpy.types.Operator):
                 instance_id=instance_id,
             )
         except Exception as exc:
-            self.report({"ERROR"}, f"Asset konnte nicht gelöscht werden: {exc}")
+            log_exception("asset deletion", exc)
+            self.report({"ERROR"}, tr("error.delete"))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"{removed} Objekt(e) gelöscht.")
+        self.report({"INFO"}, tr("report.asset.deleted", count=removed))
         return {"FINISHED"}
