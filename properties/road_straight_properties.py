@@ -13,7 +13,7 @@ from ..roads.contract import (
     quantize_length,
 )
 from ..styles.style_config import SCENE_PROPERTY_NAME
-from ..utils.localization import ENGLISH, property_key, tr
+from ..utils.localization import ENGLISH, UI_TRANSLATION_CONTEXT, property_key, tr
 
 
 @dataclass(frozen=True)
@@ -139,6 +139,7 @@ def _float_property(name, language=ENGLISH):
     if name == "marking_phase_m":
         return FloatProperty(
             name=tr(property_key("road_straight", name), language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             description=tr(
                 property_key("road_straight", name, "description"),
                 language,
@@ -153,6 +154,7 @@ def _float_property(name, language=ENGLISH):
         )
     return FloatProperty(
         name=tr(property_key("road_straight", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(property_key("road_straight", name, "description"), language),
         min=float(spec.minimum),
         max=float(spec.maximum),
@@ -169,6 +171,7 @@ def _boolean_property(name, language=ENGLISH):
     spec = ROAD_STRAIGHT_PARAMETER_SPECS[name]
     return BoolProperty(
         name=tr(property_key("road_straight", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(property_key("road_straight", name, "description"), language),
         default=bool(spec.default),
         update=_normalize_profile if name in {"sidewalks", "curbs"} else None,

@@ -8,7 +8,7 @@ from .asset_lifecycle import (
     generate_registered_asset,
     regenerate_registered_asset,
 )
-from ..utils.localization import ENGLISH, log_exception, tr
+from ..utils.localization import ENGLISH, asset_label_key, log_exception, tr
 
 
 class BLENDERTOOL_OT_generate_bad_street_lamp(bpy.types.Operator):
@@ -17,7 +17,7 @@ class BLENDERTOOL_OT_generate_bad_street_lamp(bpy.types.Operator):
     bl_description = tr(
         "operator.generate_lamp.description",
         ENGLISH,
-        asset="Bad Street Lamp",
+        asset=tr(asset_label_key("bad_street_lamp"), ENGLISH),
     )
     bl_options = {"REGISTER", "UNDO"}
 
@@ -35,7 +35,11 @@ class BLENDERTOOL_OT_generate_bad_street_lamp(bpy.types.Operator):
         part_count = int(root.get("blender_tool_part_count", 0))
         self.report(
             {"INFO"},
-            tr("report.asset.generated", name="Bad Street Lamp", count=part_count),
+            tr(
+                "report.asset.generated",
+                name=tr(asset_label_key("bad_street_lamp")),
+                count=part_count,
+            ),
         )
         return {"FINISHED"}
 
@@ -46,7 +50,7 @@ class BLENDERTOOL_OT_regenerate_bad_street_lamp(bpy.types.Operator):
     bl_description = tr(
         "operator.regenerate_lamp.description",
         ENGLISH,
-        asset="Bad Street Lamp",
+        asset=tr(asset_label_key("bad_street_lamp"), ENGLISH),
     )
     bl_options = {"REGISTER", "UNDO"}
 

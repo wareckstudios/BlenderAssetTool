@@ -8,7 +8,7 @@ from bpy.props import BoolProperty, FloatProperty
 
 from ..roads.contract import ROAD_CONTRACT, RoadProfileOptions, normalize_marking_phase
 from ..styles.style_config import SCENE_PROPERTY_NAME
-from ..utils.localization import ENGLISH, property_key, tr
+from ..utils.localization import ENGLISH, UI_TRANSLATION_CONTEXT, property_key, tr
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,7 @@ def _boolean_property(name, language=ENGLISH):
     spec = ROAD_INTERSECTION_PARAMETER_SPECS[name]
     return BoolProperty(
         name=tr(property_key("road_intersection", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(property_key("road_intersection", name, "description"), language),
         default=bool(spec.default),
         update=_normalize_profile if name in {"sidewalks", "curbs"} else None,
@@ -121,6 +122,7 @@ def _phase_property(language=ENGLISH):
     spec = ROAD_INTERSECTION_PARAMETER_SPECS["marking_phase_m"]
     return FloatProperty(
         name=tr(property_key("road_intersection", "marking_phase_m"), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(
             property_key("road_intersection", "marking_phase_m", "description"),
             language,

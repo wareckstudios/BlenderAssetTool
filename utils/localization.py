@@ -7,6 +7,10 @@ ENGLISH = "ENGLISH"
 GERMAN = "GERMAN"
 DEFAULT_LANGUAGE = ENGLISH
 SUPPORTED_LANGUAGES = (ENGLISH, GERMAN)
+# Blender must not run centrally localized add-on text through its own global
+# translation catalog a second time. RNA metadata uses this private context;
+# explicit UILayout text is drawn with ``translate=False``.
+UI_TRANSLATION_CONTEXT = "BlenderTool"
 _ACTIVE_LANGUAGE = DEFAULT_LANGUAGE
 
 
@@ -15,6 +19,8 @@ _ACTIVE_LANGUAGE = DEFAULT_LANGUAGE
 # pass through this table.
 _TEXT = {
     "language.label": ("Language", "Sprache"),
+    "language.english.label": ("English", "English"),
+    "language.german.label": ("Deutsch", "Deutsch"),
     "language.description": (
         "Select the language used by BlenderTool",
         "Wählt die von BlenderTool verwendete Sprache",
@@ -89,6 +95,29 @@ _TEXT = {
         "Wählt die Konstruktionsvariante des registrierten Assets",
     ),
     "field.selected_asset": ("Selected Asset", "Ausgewähltes Asset"),
+    "asset.classic_street_lamp.label": (
+        "Classic Street Lamp",
+        "Klassische Straßenlaterne",
+    ),
+    "asset.bad_street_lamp.label": (
+        "Bad Street Lamp",
+        "Einfache Straßenlaterne",
+    ),
+    "asset.rich_street_lamp.label": (
+        "Rich Street Lamp",
+        "Verzierte Straßenlaterne",
+    ),
+    "asset.park_bench.label": ("Park Bench", "Parkbank"),
+    "asset.public_trash_can.label": (
+        "Public Trash Can",
+        "Öffentlicher Abfallbehälter",
+    ),
+    "asset.road_straight.label": ("Straight Road", "Gerades Straßenmodul"),
+    "asset.road_curve.label": ("Road Curve", "Straßenkurve"),
+    "asset.road_intersection.label": (
+        "Four-Way Road Intersection",
+        "Vierarmige Straßenkreuzung",
+    ),
     "asset.select.description": (
         "Show parameters and actions for {asset}",
         "Zeigt Parameter und Aktionen für {asset}",
@@ -390,12 +419,30 @@ _TEXT = {
         "Export all generated registered assets to separate subdirectories",
         "Exportiert alle erzeugten registrierten Assets in getrennte Unterordner",
     ),
-    "operator.generate_classic.label": ("Generate Classic Street Lamp", "Classic Street Lamp generieren"),
-    "operator.regenerate_classic.label": ("Regenerate Classic Street Lamp", "Classic Street Lamp neu generieren"),
-    "operator.generate_bad.label": ("Generate Bad Street Lamp", "Bad Street Lamp generieren"),
-    "operator.regenerate_bad.label": ("Regenerate Bad Street Lamp", "Bad Street Lamp neu generieren"),
-    "operator.generate_rich.label": ("Generate Rich Street Lamp", "Rich Street Lamp generieren"),
-    "operator.regenerate_rich.label": ("Regenerate Rich Street Lamp", "Rich Street Lamp neu generieren"),
+    "operator.generate_classic.label": (
+        "Generate Classic Street Lamp",
+        "Klassische Straßenlaterne generieren",
+    ),
+    "operator.regenerate_classic.label": (
+        "Regenerate Classic Street Lamp",
+        "Klassische Straßenlaterne neu generieren",
+    ),
+    "operator.generate_bad.label": (
+        "Generate Bad Street Lamp",
+        "Einfache Straßenlaterne generieren",
+    ),
+    "operator.regenerate_bad.label": (
+        "Regenerate Bad Street Lamp",
+        "Einfache Straßenlaterne neu generieren",
+    ),
+    "operator.generate_rich.label": (
+        "Generate Rich Street Lamp",
+        "Verzierte Straßenlaterne generieren",
+    ),
+    "operator.regenerate_rich.label": (
+        "Regenerate Rich Street Lamp",
+        "Verzierte Straßenlaterne neu generieren",
+    ),
     "operator.generate_lamp.description": (
         "Generate a new {asset} at the world origin",
         "Generiert eine neue {asset} am Weltursprung",
@@ -754,6 +801,10 @@ tr = translate
 
 def property_key(asset_id, property_name, suffix="label"):
     return f"asset.{asset_id}.parameter.{property_name}.{suffix}"
+
+
+def asset_label_key(asset_id):
+    return f"asset.{asset_id}.label"
 
 
 def group_key(asset_id, group_identifier):

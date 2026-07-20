@@ -8,7 +8,7 @@ from ..export.export_config import (
     EXPORT_MODE_SELECTED,
     UnrealExportConfig,
 )
-from ..utils.localization import ENGLISH, get_language, tr
+from ..utils.localization import ENGLISH, UI_TRANSLATION_CONTEXT, get_language, tr
 
 
 _EXPORT_MODE_ITEMS_CACHE = ()
@@ -42,12 +42,14 @@ def _export_property(name, language=ENGLISH, *, dynamic_enum=False):
         "export_directory": lambda: StringProperty(
             name=tr("export.directory.label", language),
             description=tr("export.directory.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default="",
             subtype="DIR_PATH",
         ),
         "export_mode": lambda: EnumProperty(
             name=tr("export.mode.label", language),
             description=tr("export.mode.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             items=(
                 _export_mode_items
                 if dynamic_enum
@@ -58,32 +60,38 @@ def _export_property(name, language=ENGLISH, *, dynamic_enum=False):
         "merge_components": lambda: BoolProperty(
             name=tr("export.merge.label", language),
             description=tr("export.merge.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=True,
             update=_disable_collision_without_merge,
         ),
         "apply_modifiers": lambda: BoolProperty(
             name=tr("export.modifiers.label", language),
             description=tr("export.modifiers.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=True,
         ),
         "generate_simple_collision": lambda: BoolProperty(
             name=tr("export.collision.label", language),
             description=tr("export.collision.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=True,
         ),
         "export_json_manifest": lambda: BoolProperty(
             name=tr("export.manifest.label", language),
             description=tr("export.manifest.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=True,
         ),
         "overwrite_existing_files": lambda: BoolProperty(
             name=tr("export.overwrite.label", language),
             description=tr("export.overwrite.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=False,
         ),
         "export_lods": lambda: BoolProperty(
             name=tr("export.lods.label", language),
             description=tr("export.lods.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=False,
         ),
     }

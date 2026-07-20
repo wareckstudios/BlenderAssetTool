@@ -15,7 +15,7 @@ from ..materials.material_tuning import (
     MaterialTuningConfig,
 )
 from ..styles.style_config import SCENE_PROPERTY_NAME
-from ..utils.localization import ENGLISH, tr
+from ..utils.localization import ENGLISH, UI_TRANSLATION_CONTEXT, tr
 
 
 PROFILE_PROPERTY_NAMES = {
@@ -30,6 +30,7 @@ def _scalar_property(name, language=ENGLISH):
     return FloatProperty(
         name=tr(f"material.{name}.label", language),
         description=tr(f"material.{name}.description", language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         min=spec.minimum,
         max=spec.maximum,
         default=spec.default,
@@ -50,6 +51,7 @@ class BlenderToolMaterialTuningProperties(bpy.types.PropertyGroup):
     light_color: FloatVectorProperty(
         name=tr("material.light_color.label", ENGLISH),
         description=tr("material.light_color.description", ENGLISH),
+        translation_context=UI_TRANSLATION_CONTEXT,
         size=4,
         subtype="COLOR_GAMMA",
         min=LIGHT_COLOR_MINIMUM,
@@ -77,6 +79,7 @@ def refresh_localized_metadata(language):
     BlenderToolMaterialTuningProperties.light_color = FloatVectorProperty(
         name=tr("material.light_color.label", language),
         description=tr("material.light_color.description", language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         size=4,
         subtype="COLOR_GAMMA",
         min=LIGHT_COLOR_MINIMUM,

@@ -9,7 +9,7 @@ from ..lod.model import (
     LOD_STRATEGY_NATIVE,
     default_lod_configuration,
 )
-from ..utils.localization import ENGLISH, get_language, tr
+from ..utils.localization import ENGLISH, UI_TRANSLATION_CONTEXT, get_language, tr
 
 
 _PROFILE_ITEMS_CACHE = ()
@@ -54,12 +54,14 @@ def _lod_property(name, language=ENGLISH, *, dynamic_enum=False):
         return BoolProperty(
             name=tr("lod.enabled.label", language),
             description=tr("lod.enabled.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=False,
         )
     if name == "profile":
         return EnumProperty(
             name=tr("lod.profile.label", language),
             description=tr("lod.profile.description", language),
+            translation_context=UI_TRANSLATION_CONTEXT,
             items=_profile_items if dynamic_enum else _profile_items(None, None),
             **({} if dynamic_enum else {"default": "balanced"}),
         )
@@ -68,6 +70,7 @@ def _lod_property(name, language=ENGLISH, *, dynamic_enum=False):
         return BoolProperty(
             name=f"LOD{index}",
             description=tr("lod.level.description", language, index=index),
+            translation_context=UI_TRANSLATION_CONTEXT,
             default=True,
         )
     if name.endswith("_strategy"):
@@ -75,6 +78,7 @@ def _lod_property(name, language=ENGLISH, *, dynamic_enum=False):
         return EnumProperty(
             name=tr("lod.strategy.label", language, index=index),
             description=tr("lod.strategy.description", language, index=index),
+            translation_context=UI_TRANSLATION_CONTEXT,
             items=_strategy_items if dynamic_enum else _strategy_items(None, None),
             **({} if dynamic_enum else {"default": LOD_STRATEGY_AUTO}),
         )

@@ -9,7 +9,7 @@ import bpy
 from bpy.props import BoolProperty, FloatProperty, IntProperty
 
 from ..styles.style_config import SCENE_PROPERTY_NAME
-from ..utils.localization import ENGLISH, property_key, tr
+from ..utils.localization import ENGLISH, UI_TRANSLATION_CONTEXT, property_key, tr
 
 
 SLATTED_BACK_VARIANT = "slatted_back"
@@ -259,6 +259,7 @@ def _float_property(name, language=ENGLISH):
     spec = _spec(name)
     return FloatProperty(
         name=tr(property_key("park_bench", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(
             property_key("park_bench", name, "description"),
             language,
@@ -276,6 +277,7 @@ def _integer_property(name, language=ENGLISH):
     spec = _spec(name)
     return IntProperty(
         name=tr(property_key("park_bench", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(
             property_key("park_bench", name, "description"),
             language,
@@ -290,6 +292,7 @@ def _boolean_property(name, language=ENGLISH):
     spec = _spec(name)
     return BoolProperty(
         name=tr(property_key("park_bench", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(
             property_key("park_bench", name, "description"),
             language,

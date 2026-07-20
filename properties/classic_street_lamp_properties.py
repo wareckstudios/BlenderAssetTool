@@ -9,7 +9,7 @@ import bpy
 from bpy.props import FloatProperty, IntProperty
 
 from ..styles.style_config import SCENE_PROPERTY_NAME
-from ..utils.localization import ENGLISH, property_key, tr
+from ..utils.localization import ENGLISH, UI_TRANSLATION_CONTEXT, property_key, tr
 
 
 @dataclass(frozen=True)
@@ -191,6 +191,7 @@ def _length_property(name, language=ENGLISH):
     spec = _spec(name)
     return FloatProperty(
         name=tr(property_key("classic_street_lamp", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(
             property_key("classic_street_lamp", name, "description"),
             language,
@@ -208,6 +209,7 @@ def _integer_property(name, language=ENGLISH):
     spec = _spec(name)
     return IntProperty(
         name=tr(property_key("classic_street_lamp", name), language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         description=tr(
             property_key("classic_street_lamp", name, "description"),
             language,

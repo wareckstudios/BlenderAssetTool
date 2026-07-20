@@ -7,36 +7,11 @@ from ..utils.localization import (
     DEFAULT_LANGUAGE,
     ENGLISH,
     GERMAN,
-    normalize_language,
+    UI_TRANSLATION_CONTEXT,
     set_active_language,
     tag_redraw,
     tr,
 )
-
-
-_LANGUAGE_ITEMS_CACHE = ()
-
-
-def _language_items(_preferences, context):
-    global _LANGUAGE_ITEMS_CACHE
-    selected = normalize_language(
-        getattr(_preferences, "language", None)
-        if _preferences is not None
-        else DEFAULT_LANGUAGE
-    )
-    _LANGUAGE_ITEMS_CACHE = (
-        (
-            ENGLISH,
-            "English",
-            tr("language.english.description", selected),
-        ),
-        (
-            GERMAN,
-            "German",
-            tr("language.german.description", selected),
-        ),
-    )
-    return _LANGUAGE_ITEMS_CACHE
 
 
 def get_addon_preferences(context=None):
@@ -66,6 +41,37 @@ def _language_updated(preferences, _context):
     apply_language(preferences.language)
 
 
+class BLENDERTOOL_OT_language_help(bpy.types.Operator):
+    """Provide a live-localized tooltip without rebinding preference RNA."""
+
+    bl_idname = "blendertool.language_help"
+    bl_label = tr("language.label", ENGLISH)
+    bl_description = tr("language.description", ENGLISH)
+    bl_translation_context = UI_TRANSLATION_CONTEXT
+    bl_options = {"INTERNAL"}
+
+    def execute(self, _context):
+        return {"CANCELLED"}
+
+
+def draw_language_selector(layout, preferences):
+    """Draw the persistent selector with text owned only by BlenderTool."""
+    row = layout.row(align=True)
+    row.prop(
+        preferences,
+        "language",
+        text=tr("language.label", preferences.language),
+        translate=False,
+    )
+    row.operator(
+        BLENDERTOOL_OT_language_help.bl_idname,
+        text="",
+        translate=False,
+        icon="QUESTION",
+    )
+    return row
+
+
 class BLENDERTOOL_AddonPreferences(bpy.types.AddonPreferences):
     """Store presentation-only preferences in Blender's add-on configuration."""
 
@@ -73,43 +79,35 @@ class BLENDERTOOL_AddonPreferences(bpy.types.AddonPreferences):
 
     language: EnumProperty(
         name=tr("language.label", ENGLISH),
-        description=tr("language.description", ENGLISH),
+        description="",
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=(
-            (
-                ENGLISH,
-                "English",
-                tr("language.english.description", ENGLISH),
-            ),
-            (
-                GERMAN,
-                "German",
-                tr("language.german.description", ENGLISH),
-            ),
+            (ENGLISH, tr("language.english.label", ENGLISH), ""),
+            (GERMAN, tr("language.german.label", ENGLISH), ""),
         ),
         default=DEFAULT_LANGUAGE,
         update=_language_updated,
     )
 
     def draw(self, _context):
-        self.layout.prop(
-            self,
-            "language",
-            text=tr("language.label", self.language),
-        )
+        draw_language_selector(self.layout, self)
 
 
 def refresh_localized_metadata(language):
-    BLENDERTOOL_AddonPreferences.language = EnumProperty(
-        name=tr("language.label", language),
-        description=tr("language.description", language),
-        items=_language_items,
-        update=_language_updated,
+    """Update visible help metadata without rebinding persistent preference RNA."""
+    BLENDERTOOL_OT_language_help.bl_label = tr("language.label", language)
+    BLENDERTOOL_OT_language_help.bl_description = tr(
+        "language.description",
+        language,
     )
+    BLENDERTOOL_OT_language_help.bl_translation_context = UI_TRANSLATION_CONTEXT
 
 
 def register():
+    bpy.utils.register_class(BLENDERTOOL_OT_language_help)
     bpy.utils.register_class(BLENDERTOOL_AddonPreferences)
 
 
 def unregister():
     bpy.utils.unregister_class(BLENDERTOOL_AddonPreferences)
+    bpy.utils.unregister_class(BLENDERTOOL_OT_language_help)

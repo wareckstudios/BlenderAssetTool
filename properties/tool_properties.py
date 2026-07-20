@@ -20,6 +20,8 @@ from .export_properties import BlenderToolUnrealExportProperties
 from .lod_properties import BlenderToolLODProperties
 from ..utils.localization import (
     ENGLISH,
+    UI_TRANSLATION_CONTEXT,
+    asset_label_key,
     get_language,
     tr,
     variant_key,
@@ -48,11 +50,11 @@ def _registered_asset_type_items(_self, _context):
     _ASSET_TYPE_ITEMS_CACHE = tuple(
         (
             definition.ui.selection_identifier,
-            definition.display_name,
+            tr(asset_label_key(definition.asset_id), language),
             tr(
                 "asset.select.description",
                 language,
-                asset=definition.display_name,
+                asset=tr(asset_label_key(definition.asset_id), language),
             ),
         )
         for definition in get_asset_registry().all()
@@ -176,6 +178,7 @@ def _preset_property(language=ENGLISH, *, dynamic_enum=False):
     return EnumProperty(
         name=tr("field.preset", language),
         description=tr("field.preset.description", language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=_style_preset_items if dynamic_enum else _style_preset_items(None, None),
         **({} if dynamic_enum else {"default": DEFAULT_STYLE_PRESET}),
         update=_apply_selected_preset,
@@ -187,6 +190,7 @@ def _style_parameter_property(name, language=ENGLISH):
     common = {
         "name": tr(f"style.{name}.label", language),
         "description": tr(f"style.{name}.description", language),
+        "translation_context": UI_TRANSLATION_CONTEXT,
         "min": spec.minimum,
         "max": spec.maximum,
         "default": getattr(_DEFAULT_CONFIG, name),
@@ -225,6 +229,7 @@ class BlenderToolStyleProperties(bpy.types.PropertyGroup):
     preset_modified: BoolProperty(
         name=tr("field.preset_modified", ENGLISH),
         description=tr("field.preset_modified.description", ENGLISH),
+        translation_context=UI_TRANSLATION_CONTEXT,
         default=False,
         options={"HIDDEN"},
     )
@@ -249,11 +254,13 @@ class BlenderToolProperties(bpy.types.PropertyGroup):
     lamp_asset_type: EnumProperty(
         name=tr("field.asset_type", ENGLISH),
         description=tr("field.asset_type.description", ENGLISH),
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=_registered_asset_type_items,
     )
     asset_variant: EnumProperty(
         name=tr("field.asset_variant", ENGLISH),
         description=tr("field.asset_variant.description", ENGLISH),
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=_registered_asset_variant_items,
     )
     unreal_export: PointerProperty(type=BlenderToolUnrealExportProperties)
@@ -341,12 +348,14 @@ def register():
     annotations["lamp_asset_type"] = EnumProperty(
         name=tr("field.asset_type", ENGLISH),
         description=tr("field.asset_type.description", ENGLISH),
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=asset_items,
         default=asset_items[0][0],
     )
     annotations["asset_variant"] = EnumProperty(
         name=tr("field.asset_variant", ENGLISH),
         description=tr("field.asset_variant.description", ENGLISH),
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=_registered_asset_variant_items,
     )
     asset_property_classes = []
@@ -403,6 +412,7 @@ def refresh_localized_metadata(language):
     BlenderToolStyleProperties.preset_modified = BoolProperty(
         name=tr("field.preset_modified", language),
         description=tr("field.preset_modified.description", language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         default=False,
         options={"HIDDEN"},
     )
@@ -417,11 +427,13 @@ def refresh_localized_metadata(language):
     BlenderToolProperties.lamp_asset_type = EnumProperty(
         name=tr("field.asset_type", language),
         description=tr("field.asset_type.description", language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=asset_items,
     )
     BlenderToolProperties.asset_variant = EnumProperty(
         name=tr("field.asset_variant", language),
         description=tr("field.asset_variant.description", language),
+        translation_context=UI_TRANSLATION_CONTEXT,
         items=_registered_asset_variant_items,
     )
 

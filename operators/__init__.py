@@ -31,7 +31,7 @@ from .export_unreal_asset import (
     BLENDERTOOL_OT_export_selected_lamp_type,
 )
 from .lod import BLENDERTOOL_OT_generate_lods, BLENDERTOOL_OT_remove_lods
-from ..utils.localization import tr
+from ..utils.localization import UI_TRANSLATION_CONTEXT, asset_label_key, tr
 
 
 _CLASSES = (
@@ -68,6 +68,9 @@ def unregister():
 
 def refresh_localized_metadata(language):
     """Update registered operator names and hover descriptions in place."""
+    for operator in _CLASSES:
+        operator.bl_translation_context = UI_TRANSLATION_CONTEXT
+
     simple = (
         (BLENDERTOOL_OT_generate_test_asset, "operator.test_asset"),
         (BLENDERTOOL_OT_generate_registered_asset, "operator.generate_asset"),
@@ -91,43 +94,43 @@ def refresh_localized_metadata(language):
             BLENDERTOOL_OT_generate_classic_street_lamp,
             "operator.generate_classic.label",
             "operator.generate_lamp.description",
-            "Classic Street Lamp",
+            "classic_street_lamp",
         ),
         (
             BLENDERTOOL_OT_regenerate_classic_street_lamp,
             "operator.regenerate_classic.label",
             "operator.regenerate_lamp.description",
-            "Classic Street Lamp",
+            "classic_street_lamp",
         ),
         (
             BLENDERTOOL_OT_generate_bad_street_lamp,
             "operator.generate_bad.label",
             "operator.generate_lamp.description",
-            "Bad Street Lamp",
+            "bad_street_lamp",
         ),
         (
             BLENDERTOOL_OT_regenerate_bad_street_lamp,
             "operator.regenerate_bad.label",
             "operator.regenerate_lamp.description",
-            "Bad Street Lamp",
+            "bad_street_lamp",
         ),
         (
             BLENDERTOOL_OT_generate_rich_street_lamp,
             "operator.generate_rich.label",
             "operator.generate_lamp.description",
-            "Rich Street Lamp",
+            "rich_street_lamp",
         ),
         (
             BLENDERTOOL_OT_regenerate_rich_street_lamp,
             "operator.regenerate_rich.label",
             "operator.regenerate_lamp.description",
-            "Rich Street Lamp",
+            "rich_street_lamp",
         ),
     )
-    for operator, label_key, description_key, asset_name in lamp_operators:
+    for operator, label_key, description_key, asset_id in lamp_operators:
         operator.bl_label = tr(label_key, language)
         operator.bl_description = tr(
             description_key,
             language,
-            asset=asset_name,
+            asset=tr(asset_label_key(asset_id), language),
         )
