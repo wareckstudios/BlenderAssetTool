@@ -8,8 +8,8 @@ material controls, a hybrid LOD system, simple Collision,
 non-destructive Unreal FBX export, JSON manifests, and atomic declarative batch
 generation for local CI and release-candidate builds.
 
-The add-on is developed and tested with **Blender 4.5.1 LTS** and has no
-external Python or network dependencies.
+Tested with Blender 4.5.1 LTS and Blender 5.2.0 LTS. The add-on has no external
+Python or network dependencies.
 
 ## Installation
 
